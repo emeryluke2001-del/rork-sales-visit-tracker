@@ -340,7 +340,7 @@ const makeStyles = (Colors: ThemeColors) =>
     padding: 24,
   },
   modalContent: {
-    backgroundColor: Colors.paper,
+    backgroundColor: Colors.canvasGradient ? "#F6FCF8" : Colors.paper,
     borderRadius: 18,
     padding: 18,
     width: "100%",

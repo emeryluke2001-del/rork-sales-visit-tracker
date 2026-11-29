@@ -113,7 +113,7 @@ const makeStyles = (Colors: ThemeColors) =>
   wrap: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(8,19,39,0.5)" },
   card: {
-    backgroundColor: Colors.paper,
+    backgroundColor: Colors.canvasGradient ? "#F6FCF8" : Colors.paper,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
