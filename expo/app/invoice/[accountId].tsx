@@ -7,7 +7,9 @@ import {
   Mail,
   MapPin,
   Phone,
+  Plus,
   Share2,
+  Trash2,
 } from "lucide-react-native";
 import React, { useMemo, useState } from "react";
 import {
@@ -17,6 +19,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -40,11 +43,14 @@ export default function InvoiceScreen() {
   const styles = makeStyles(Colors);
   const { accountId } = useLocalSearchParams<{ accountId: string }>();
   const location = useLocationById(accountId);
-  const { jobsByAccount, updateJob } = useJobs();
+  const { jobsByAccount, updateJob, addJob, deleteJob } = useJobs();
   const { settings } = useSettings();
 
   const [copied, setCopied] = useState(false);
   const [marked, setMarked] = useState(false);
+  // Uncommitted text per job while typing; falls back to the stored job.
+  const [titleDrafts, setTitleDrafts] = useState<Record<string, string>>({});
+  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
 
   const jobs = useMemo(
     () => (accountId ? jobsByAccount[accountId] ?? [] : []),
@@ -139,6 +145,41 @@ export default function InvoiceScreen() {
     );
   };
 
+  const commitTitle = (id: string, current: string) => {
+    const draft = titleDrafts[id];
+    setTitleDrafts((prev) => ({ ...prev, [id]: "" }));
+    if (draft === undefined) return;
+    const t = draft.trim();
+    if (t && t !== current) updateJob(id, { title: t });
+  };
+
+  const commitAmount = (id: string, current: number) => {
+    const draft = amountDrafts[id];
+    setAmountDrafts((prev) => ({ ...prev, [id]: "" }));
+    if (draft === undefined) return;
+    const val = parseFloat(draft.replace(/[^0-9.]/g, ""));
+    if (!isNaN(val) && val !== current) updateJob(id, { amount: val });
+  };
+
+  const onAddLine = () => {
+    addJob({
+      accountId: location.id,
+      title: "Custom charge",
+      description: "",
+      amount: 0,
+      stage: "completed",
+      completedDate: todayKey(),
+      notes: "",
+    });
+  };
+
+  const onRemoveLine = (id: string, title: string) => {
+    Alert.alert("Remove this line?", `"${title}" will be deleted from the account's logged jobs.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => deleteJob(id) },
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -187,11 +228,12 @@ export default function InvoiceScreen() {
             ) : null}
           </View>
 
-          {/* Line items */}
+          {/* Line items — tap a description or amount to edit */}
           <View style={styles.tableHead}>
             <Text style={[styles.tableHeadText, { flex: 1 }]}>SERVICE</Text>
             <Text style={styles.tableHeadText}>DATE</Text>
             <Text style={[styles.tableHeadText, { textAlign: "right" }]}>AMOUNT</Text>
+            <View style={{ width: 24 }} />
           </View>
           {unpaid.length === 0 ? (
             <View style={styles.allPaid}>
@@ -203,16 +245,39 @@ export default function InvoiceScreen() {
           ) : (
             unpaid.map((j) => (
               <View key={j.id} style={styles.lineRow}>
-                <Text style={styles.lineTitle} numberOfLines={1}>
-                  {j.title}
-                </Text>
+                <TextInput
+                  value={titleDrafts[j.id] || j.title}
+                  onChangeText={(t) => setTitleDrafts((prev) => ({ ...prev, [j.id]: t }))}
+                  onEndEditing={() => commitTitle(j.id, j.title)}
+                  style={styles.lineTitleInput}
+                  testID={`invoice-line-title-${j.id}`}
+                />
                 <Text style={styles.lineDate}>
                   {j.completedDate ? keyToShortLabel(j.completedDate) : "—"}
                 </Text>
-                <Text style={styles.lineAmount}>{formatMoney(j.amount)}</Text>
+                <TextInput
+                  value={amountDrafts[j.id] || String(j.amount)}
+                  onChangeText={(t) => setAmountDrafts((prev) => ({ ...prev, [j.id]: t }))}
+                  onEndEditing={() => commitAmount(j.id, j.amount)}
+                  keyboardType="decimal-pad"
+                  style={styles.lineAmountInput}
+                  testID={`invoice-line-amount-${j.id}`}
+                />
+                <Pressable
+                  onPress={() => onRemoveLine(j.id, j.title)}
+                  hitSlop={6}
+                  style={styles.lineRemove}
+                  testID={`invoice-line-remove-${j.id}`}
+                >
+                  <Trash2 size={14} color={Colors.danger} />
+                </Pressable>
               </View>
             ))
           )}
+          <Pressable onPress={onAddLine} style={styles.addLineBtn} testID="invoice-add-line">
+            <Plus size={14} color={Colors.navy} strokeWidth={2.5} />
+            <Text style={styles.addLineText}>Add line</Text>
+          </Pressable>
 
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total due</Text>
@@ -220,6 +285,10 @@ export default function InvoiceScreen() {
           </View>
           <Text style={styles.terms}>Payment due on receipt. Thank you for your business!</Text>
         </View>
+
+        <Text style={styles.editNote}>
+          Edits here update the logged job for this account, so Billing stays in sync.
+        </Text>
 
         {/* Actions */}
         <Pressable
@@ -262,12 +331,6 @@ export default function InvoiceScreen() {
             </Text>
           </Pressable>
         </View>
-
-        {unpaid.length === 0 && !marked ? (
-          <Text style={styles.emptyText}>
-            When you log services for this account, unpaid work shows up here automatically.
-          </Text>
-        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -312,11 +375,12 @@ const makeStyles = (Colors: ThemeColors) =>
     billLine: { fontSize: 13, color: Colors.inkSoft },
     tableHead: {
       flexDirection: "row",
+      alignItems: "center",
       paddingHorizontal: 16,
       paddingVertical: 8,
       borderTopWidth: 1,
       borderTopColor: Colors.line,
-      gap: 12,
+      gap: 10,
     },
     tableHeadText: {
       fontSize: 10,
@@ -337,14 +401,40 @@ const makeStyles = (Colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "center",
       paddingHorizontal: 16,
-      paddingVertical: 9,
+      paddingVertical: 7,
       borderTopWidth: 1,
       borderTopColor: Colors.line,
-      gap: 12,
+      gap: 10,
     },
-    lineTitle: { flex: 1, fontSize: 14, fontWeight: "600", color: Colors.ink },
-    lineDate: { fontSize: 12, color: Colors.inkMuted, width: 74 },
-    lineAmount: { fontSize: 14, fontWeight: "700", color: Colors.ink, width: 64, textAlign: "right" },
+    lineTitleInput: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "600",
+      color: Colors.ink,
+      paddingVertical: 4,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.line,
+    },
+    lineDate: { fontSize: 12, color: Colors.inkMuted, width: 64 },
+    lineAmountInput: {
+      width: 74,
+      fontSize: 14,
+      fontWeight: "700",
+      color: Colors.ink,
+      paddingVertical: 4,
+      textAlign: "right",
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.line,
+    },
+    lineRemove: { width: 24, alignItems: "center", padding: 4 },
+    addLineBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    addLineText: { fontSize: 13, fontWeight: "800", color: Colors.navy },
     totalRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -358,6 +448,7 @@ const makeStyles = (Colors: ThemeColors) =>
     totalLabel: { fontSize: 13, fontWeight: "800", color: Colors.ink, textTransform: "uppercase", letterSpacing: 0.6 },
     totalValue: { fontSize: 20, fontWeight: "800", color: Colors.brandText },
     terms: { fontSize: 11, color: Colors.inkMuted, textAlign: "center", paddingBottom: 16 },
+    editNote: { fontSize: 12, color: Colors.inkMuted, textAlign: "center", lineHeight: 18 },
     primaryBtn: {
       flexDirection: "row",
       alignItems: "center",
