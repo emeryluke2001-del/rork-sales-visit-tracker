@@ -92,7 +92,7 @@ export default function DueStopsScreen() {
                 {overdueCount > 0 ? ` · ${overdueCount} overdue` : ""}
               </Text>
             </View>
-            {stops.length > 1 ? (
+            {stops.length > 0 ? (
               <Pressable
                 onPress={() => setEditing((e) => !e)}
                 style={[styles.editBtn, editing && styles.editBtnOn]}
