@@ -10,6 +10,7 @@ import { PresetsProvider } from "@/providers/PresetsProvider";
 import { LocationsProvider } from "@/providers/LocationsProvider";
 import { JobsProvider } from "@/providers/JobsProvider";
 import { DayNotesProvider } from "@/providers/DayNotesProvider";
+import { RouteOrderProvider } from "@/providers/RouteOrderProvider";
 import Colors from "@/constants/colors";
 
 SplashScreen.preventAutoHideAsync();
@@ -84,6 +85,10 @@ function RootLayoutNav() {
           headerBackTitle: "Cancel",
         }}
       />
+      <Stack.Screen
+        name="invoice/[accountId]"
+        options={{ title: "Invoice", headerBackTitle: "Back" }}
+      />
     </Stack>
   );
 }
@@ -102,8 +107,10 @@ export default function RootLayout() {
               <LocationsProvider>
                 <JobsProvider>
                   <DayNotesProvider>
+                  <RouteOrderProvider>
                     <StatusBar style="dark" />
                     <RootLayoutNav />
+                  </RouteOrderProvider>
                   </DayNotesProvider>
                 </JobsProvider>
               </LocationsProvider>

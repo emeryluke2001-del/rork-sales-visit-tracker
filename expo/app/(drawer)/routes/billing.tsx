@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,6 +8,7 @@ import {
   ChevronRight,
   Copy,
   FileSpreadsheet,
+  Receipt,
   Share2,
 } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
@@ -226,6 +228,16 @@ export default function BillingScreen() {
               <Text style={styles.groupName} numberOfLines={1}>
                 {g.name}
               </Text>
+              {g.owed > 0 && g.accountId ? (
+                <Pressable
+                  onPress={() => router.push(`/invoice/${g.accountId}`)}
+                  style={styles.invoiceBtn}
+                  testID={`invoice-${g.accountId}`}
+                >
+                  <Receipt size={13} color={Colors.onPrimary} strokeWidth={2.5} />
+                  <Text style={styles.invoiceBtnText}>Invoice</Text>
+                </Pressable>
+              ) : null}
               <Text style={styles.groupTotal}>{formatMoney(g.paid + g.owed)}</Text>
             </View>
             {g.jobs.map((j) => {
@@ -327,6 +339,16 @@ const makeStyles = (Colors: ThemeColors) =>
       padding: 14,
     },
     groupHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
+    invoiceBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: Colors.brand,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 9,
+    },
+    invoiceBtnText: { color: Colors.onPrimary, fontSize: 11, fontWeight: "800" },
     groupName: { flex: 1, fontSize: 14, fontWeight: "800", color: Colors.ink },
     groupTotal: { fontSize: 14, fontWeight: "800", color: Colors.navy },
     jobRow: {

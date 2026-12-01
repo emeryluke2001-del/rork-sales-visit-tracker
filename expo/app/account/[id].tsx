@@ -16,6 +16,7 @@ import {
   Navigation,
   Plus,
   DollarSign,
+  Receipt,
   Wallet,
   Briefcase,
 } from "lucide-react-native";
@@ -151,14 +152,26 @@ export default function AccountDetailScreen() {
               JOBS · {jobs.length}
               {totals.open > 0 ? ` · ${formatMoney(totals.open)} in pipeline` : ""}
             </Text>
-            <Pressable
-              onPress={() => router.push(`/job/new?accountId=${location.id}`)}
-              style={styles.addJobBtn}
-              testID="add-account-job"
-            >
-              <Plus size={14} color={Colors.onPrimary} strokeWidth={2.5} />
-              <Text style={styles.addJobText}>Add job</Text>
-            </Pressable>
+            <View style={styles.jobActions}>
+              {routesOn && totals.owed > 0 ? (
+                <Pressable
+                  onPress={() => router.push(`/invoice/${location.id}`)}
+                  style={styles.invoiceBtn}
+                  testID="account-invoice"
+                >
+                  <Receipt size={13} color={Colors.onPrimary} strokeWidth={2.5} />
+                  <Text style={styles.invoiceBtnText}>Invoice</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => router.push(`/job/new?accountId=${location.id}`)}
+                style={styles.addJobBtn}
+                testID="add-account-job"
+              >
+                <Plus size={14} color={Colors.onPrimary} strokeWidth={2.5} />
+                <Text style={styles.addJobText}>Add job</Text>
+              </Pressable>
+            </View>
           </View>
           {jobs.length === 0 ? (
             <View style={styles.emptyJobs}>
@@ -267,6 +280,17 @@ const makeStyles = (Colors: ThemeColors) =>
     marginBottom: 6,
     gap: 8,
   },
+  jobActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  invoiceBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Colors.brand,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  invoiceBtnText: { color: Colors.onPrimary, fontSize: 12, fontWeight: "700" },
   addJobBtn: {
     flexDirection: "row",
     alignItems: "center",
