@@ -168,6 +168,10 @@ export default function ServiceSection({ location }: Props) {
     }
   };
 
+  // The sticky bars must not exist when unused: a mounted transparent Modal
+  // covers the whole window and blocks every tap on the screen underneath.
+  const barVisible = (multi && selectedPresets.length > 0) || !!snack;
+
   return (
     <View style={styles.card}>
       <Text style={styles.cardLabel}>SERVICE</Text>
@@ -274,12 +278,12 @@ export default function ServiceSection({ location }: Props) {
       {/* Sticky bottom bars: multi-select save bar + undo snackbar */}
       <Modal
         transparent
-        visible
+        visible={barVisible}
         animationType="fade"
         onRequestClose={() => {}}
         pointerEvents="box-none"
       >
-        <View style={styles.overlay}>
+        <View style={styles.overlay} pointerEvents="box-none">
           {multi && selectedPresets.length > 0 ? (
             <Pressable onPress={saveBatch} style={styles.saveBar} testID="save-batch-bar">
               <Wrench size={18} color={Colors.onPrimary} />
