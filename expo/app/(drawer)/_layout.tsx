@@ -1,10 +1,9 @@
 import { Drawer } from "expo-router/drawer";
 import { Briefcase, Building2, MapPin, Settings } from "lucide-react-native";
 import React from "react";
-import { useTheme } from "@/providers/ThemeProvider";
+import Colors from "@/constants/colors";
 
 export default function DrawerLayout() {
-  const { colors: Colors } = useTheme();
   return (
     <Drawer
       screenOptions={{
@@ -13,9 +12,7 @@ export default function DrawerLayout() {
         drawerInactiveTintColor: Colors.inkSoft,
         drawerActiveBackgroundColor: "rgba(17,115,66,0.08)",
         drawerLabelStyle: { fontSize: 15, fontWeight: "600" },
-        drawerStyle: {
-          backgroundColor: Colors.canvasGradient ? "#F6FCF8" : Colors.cream,
-        },
+        drawerStyle: { backgroundColor: Colors.cream },
         overlayColor: "rgba(8,19,39,0.45)",
       }}
     >

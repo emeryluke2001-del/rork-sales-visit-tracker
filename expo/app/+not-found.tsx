@@ -1,17 +1,13 @@
 import { Link, Stack } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import ScreenBackground from "@/components/ScreenBackground";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 
 export default function NotFoundScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   return (
     <>
       <Stack.Screen options={{ title: "Not Found" }} />
       <View style={styles.container}>
-        <ScreenBackground />
         <Text style={styles.title}>This page doesn&apos;t exist.</Text>
         <Link href="/" style={styles.link}>
           <Text style={styles.linkText}>Go back home</Text>

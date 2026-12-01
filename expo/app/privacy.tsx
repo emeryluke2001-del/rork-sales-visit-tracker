@@ -1,16 +1,13 @@
 import React from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
-import ScreenBackground from "@/components/ScreenBackground";
 import { Shield, Trash2 } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { useDayNotes } from "@/providers/DayNotesProvider";
 
 export default function PrivacyPolicyScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { locations, deleteAllData } = useLocations();
   const { deleteAllJobs } = useJobs();
@@ -38,7 +35,6 @@ export default function PrivacyPolicyScreen() {
   return (
     <>
       <Stack.Screen options={{ title: "Privacy Policy" }} />
-      <ScreenBackground />
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -135,7 +131,6 @@ export default function PrivacyPolicyScreen() {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   return (
     <View style={styles.section}>

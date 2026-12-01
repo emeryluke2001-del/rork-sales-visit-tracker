@@ -10,7 +10,6 @@ import {
   View,
 } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import ScreenBackground from "@/components/ScreenBackground";
 import {
   Phone,
   Mail,
@@ -22,8 +21,7 @@ import {
   Navigation,
   Building2,
 } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById, useLocations } from "@/providers/LocationsProvider";
 import { STATUS_META } from "@/types/location";
 
@@ -37,7 +35,6 @@ function formatFullDate(iso: string): string {
 }
 
 export default function LocationDetailScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const location = useLocationById(id);
@@ -51,7 +48,6 @@ export default function LocationDetailScreen() {
   if (!location || !meta) {
     return (
       <View style={styles.notFound}>
-        <ScreenBackground />
         <Text style={styles.notFoundText}>Location not found</Text>
       </View>
     );
@@ -114,7 +110,6 @@ export default function LocationDetailScreen() {
           ),
         }}
       />
-      <ScreenBackground />
       <ScrollView
         style={{ flex: 1, backgroundColor: Colors.cream }}
         contentContainerStyle={styles.content}
@@ -301,7 +296,6 @@ function QuickBtn({
   onPress: () => void;
   disabled?: boolean;
 }) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   return (
     <Pressable

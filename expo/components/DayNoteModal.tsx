@@ -10,8 +10,7 @@ import {
   View,
 } from "react-native";
 import { Check, Trash2 } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 
 export function dayKeyLocal(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
@@ -49,7 +48,6 @@ export default function DayNoteModal({
   onDelete,
   onClose,
 }: Props) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const [text, setText] = useState<string>(initial);
   const hasNote = initial.trim().length > 0;
@@ -113,7 +111,7 @@ const makeStyles = (Colors: ThemeColors) =>
   wrap: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(8,19,39,0.5)" },
   card: {
-    backgroundColor: Colors.canvasGradient ? "#F6FCF8" : Colors.paper,
+    backgroundColor: Colors.paper,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,

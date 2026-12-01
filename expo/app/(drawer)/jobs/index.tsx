@@ -11,14 +11,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Plus, Briefcase, Pencil, Trash2 } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useJobs } from "@/providers/JobsProvider";
 import { useLocations } from "@/providers/LocationsProvider";
 import { Job, JobStage, STAGE_META, STAGE_ORDER, formatMoney } from "@/types/job";
 import * as Haptics from "expo-haptics";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
-import ScreenBackground from "@/components/ScreenBackground";
 
 const FILTERS: { key: "all" | JobStage; label: string }[] = [
   { key: "all", label: "All" },
@@ -32,7 +30,6 @@ function StageChip({
   stage: JobStage;
   onPress: () => void;
 }) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const meta = STAGE_META[stage];
   return (
@@ -48,7 +45,6 @@ function StageChip({
 }
 
 export default function JobsScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { jobs, updateJob, deleteJob } = useJobs();
   const { locations } = useLocations();
@@ -109,7 +105,6 @@ export default function JobsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenBackground />
       <View style={styles.header}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1 }}>
           <DrawerMenuButton />

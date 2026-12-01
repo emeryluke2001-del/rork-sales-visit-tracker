@@ -10,10 +10,8 @@ import {
   View,
 } from "react-native";
 import { Check } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { STATUS_META, VisitStatus, Location } from "@/types/location";
-import ScreenBackground from "@/components/ScreenBackground";
 
 export type LocationFormValue = Omit<Location, "id" | "createdAt" | "updatedAt" | "visits">;
 
@@ -27,7 +25,6 @@ interface Props {
 const STATUSES: VisitStatus[] = ["prospect", "active", "closed", "cold"];
 
 export default function LocationForm({ initial, onSubmit, submitLabel, showFirstVisit }: Props) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const [businessName, setBusinessName] = useState<string>(initial?.businessName ?? "");
   const [address, setAddress] = useState<string>(initial?.address ?? "");
@@ -68,7 +65,6 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={{ flex: 1 }}
     >
-      <ScreenBackground />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -239,7 +235,6 @@ function Field({
   hint?: string;
   children: React.ReactNode;
 }) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   return (
     <View style={styles.field}>

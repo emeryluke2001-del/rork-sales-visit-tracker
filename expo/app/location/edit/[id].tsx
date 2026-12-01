@@ -2,13 +2,10 @@ import React from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Text, View, StyleSheet } from "react-native";
 import LocationForm from "@/components/LocationForm";
-import ScreenBackground from "@/components/ScreenBackground";
 import { useLocationById, useLocations } from "@/providers/LocationsProvider";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 
 export default function EditLocationScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const location = useLocationById(id);
@@ -17,7 +14,6 @@ export default function EditLocationScreen() {
   if (!location) {
     return (
       <View style={styles.empty}>
-        <ScreenBackground />
         <Text style={styles.emptyText}>Location not found</Text>
       </View>
     );

@@ -3,16 +3,13 @@ import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Building2, MapPin, Phone } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { formatMoney } from "@/types/job";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
-import ScreenBackground from "@/components/ScreenBackground";
 
 export default function AccountsScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { locations } = useLocations();
   const { jobsByAccount } = useJobs();
@@ -39,7 +36,6 @@ export default function AccountsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenBackground />
       <View style={styles.header}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1 }}>
           <DrawerMenuButton />
@@ -153,7 +149,6 @@ export default function AccountsScreen() {
 }
 
 function PlusIcon() {
-  const { colors: Colors } = useTheme();
   return <Text style={{ color: Colors.onPrimary, fontSize: 24, fontWeight: "700", lineHeight: 28 }}>+</Text>;
 }
 

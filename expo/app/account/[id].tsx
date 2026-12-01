@@ -9,7 +9,6 @@ import {
   View,
 } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import ScreenBackground from "@/components/ScreenBackground";
 import {
   Phone,
   Mail,
@@ -20,14 +19,12 @@ import {
   Wallet,
   Briefcase,
 } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { STAGE_META, formatMoney } from "@/types/job";
 
 export default function AccountDetailScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const location = useLocationById(id);
@@ -48,7 +45,6 @@ export default function AccountDetailScreen() {
   if (!location || !location.isAccount) {
     return (
       <View style={styles.notFound}>
-        <ScreenBackground />
         <Text style={styles.notFoundText}>Account not found</Text>
       </View>
     );
@@ -86,7 +82,6 @@ export default function AccountDetailScreen() {
           ),
         }}
       />
-      <ScreenBackground />
       <ScrollView
         style={{ flex: 1, backgroundColor: Colors.cream }}
         contentContainerStyle={styles.content}

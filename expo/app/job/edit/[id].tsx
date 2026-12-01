@@ -2,13 +2,10 @@ import React from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import JobForm from "@/components/JobForm";
-import ScreenBackground from "@/components/ScreenBackground";
 import { useJobById, useJobs } from "@/providers/JobsProvider";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 
 export default function EditJobScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const job = useJobById(id);
@@ -17,7 +14,6 @@ export default function EditJobScreen() {
   if (!job) {
     return (
       <View style={styles.empty}>
-        <ScreenBackground />
         <Text style={styles.emptyText}>Job not found</Text>
       </View>
     );

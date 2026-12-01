@@ -1,104 +1,21 @@
 import { router } from "expo-router";
-import {
-  Check,
-  ChevronRight,
-  Moon,
-  Shield,
-  Sprout,
-  Sun,
-} from "lucide-react-native";
+import { ChevronRight, Shield } from "lucide-react-native";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
-import { THEMES, getTheme, type ThemeColors, type ThemeId } from "@/constants/theme";
-import { useTheme } from "@/providers/ThemeProvider";
+import Colors from "@/constants/colors";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
-import ScreenBackground from "@/components/ScreenBackground";
-
-function ThemeSwatch({ colors }: { colors: ThemeColors }) {
-  return (
-    <View style={styles.swatchRow}>
-      {[colors.cream, colors.paper, colors.navy, colors.primary, colors.brand].map(
-        (c, i) =>
-          i === 0 && colors.canvasGradient ? (
-            <LinearGradient
-              key={i}
-              colors={colors.canvasGradient}
-              style={styles.swatch}
-            />
-          ) : (
-            <View key={i} style={[styles.swatch, { backgroundColor: c }]} />
-          )
-      )}
-    </View>
-  );
-}
 
 export default function SettingsScreen() {
-  const { colors: Colors, themeId, setThemeId } = useTheme();
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: Colors.cream }]} edges={["top"]}>
-      <ScreenBackground />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.headerRow}>
           <DrawerMenuButton />
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: Colors.ink }]}>Settings</Text>
-            <Text style={[styles.subtitle, { color: Colors.inkSoft }]}>Theme and app info</Text>
+            <Text style={[styles.subtitle, { color: Colors.inkSoft }]}>App info</Text>
           </View>
-        </View>
-
-        <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Appearance</Text>
-        <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
-          {THEMES.map((theme, index) => {
-            const selected = themeId === theme.id;
-            return (
-              <Pressable
-                key={theme.id}
-                onPress={() => setThemeId(theme.id as ThemeId)}
-                style={[
-                  styles.themeRow,
-                  index < THEMES.length - 1
-                    ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line }
-                    : null,
-                ]}
-                testID={`theme-option-${theme.id}`}
-              >
-                <View
-                  style={[
-                    styles.themeIcon,
-                    { backgroundColor: selected ? Colors.brand : Colors.cream },
-                  ]}
-                >
-                  {theme.id === "midnight" ? (
-                    <Moon size={18} color={selected ? Colors.onPrimary : Colors.navy} />
-                  ) : theme.id === "emerald" ? (
-                    <Sprout size={18} color={selected ? Colors.onPrimary : Colors.navy} />
-                  ) : (
-                    <Sun size={18} color={selected ? Colors.onPrimary : Colors.navy} />
-                  )}
-                </View>
-                <View style={styles.themeInfo}>
-                  <Text style={[styles.themeLabel, { color: Colors.ink }]}>{theme.label}</Text>
-                  <Text style={[styles.themeHint, { color: Colors.inkMuted }]}>{theme.hint}</Text>
-                  <ThemeSwatch colors={getTheme(theme.id)} />
-                </View>
-                <View
-                  style={[
-                    styles.radio,
-                    {
-                      borderColor: selected ? Colors.brand : Colors.line,
-                      backgroundColor: selected ? Colors.brand : "transparent",
-                    },
-                  ]}
-                >
-                  {selected ? <Check size={14} color={Colors.onPrimary} strokeWidth={3} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
         </View>
 
         <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>About</Text>
@@ -147,32 +64,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     overflow: "hidden",
-  },
-  themeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 14,
-    gap: 12,
-  },
-  themeIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  themeInfo: { flex: 1, gap: 2 },
-  themeLabel: { fontSize: 15, fontWeight: "700" },
-  themeHint: { fontSize: 12, marginBottom: 6 },
-  swatchRow: { flexDirection: "row", gap: 4 },
-  swatch: { width: 22, height: 14, borderRadius: 4 },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
   },
   linkRow: {
     flexDirection: "row",

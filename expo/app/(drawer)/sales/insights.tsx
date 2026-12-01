@@ -12,8 +12,7 @@ import {
   ChevronUp,
   NotebookPen,
 } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { useDayNotes } from "@/providers/DayNotesProvider";
@@ -21,7 +20,6 @@ import { STATUS_META, VisitStatus } from "@/types/location";
 import { Job, formatMoney } from "@/types/job";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
 import DayNoteModal, { dayKeyLocal, dayLabel } from "@/components/DayNoteModal";
-import ScreenBackground from "@/components/ScreenBackground";
 
 function Stat({
   icon,
@@ -32,7 +30,6 @@ function Stat({
   label: string;
   value: string;
 }) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   return (
     <View style={styles.stat}>
@@ -61,7 +58,6 @@ interface DayRow {
 }
 
 export default function InsightsScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { locations, stats } = useLocations();
   const { jobs } = useJobs();
@@ -178,7 +174,6 @@ export default function InsightsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenBackground />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.headerRow}>
           <DrawerMenuButton />

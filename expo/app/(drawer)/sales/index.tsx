@@ -18,13 +18,11 @@ import {
   Clock,
   SlidersHorizontal,
 } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { Location, STATUS_META, VisitStatus } from "@/types/location";
 import * as Haptics from "expo-haptics";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
-import ScreenBackground from "@/components/ScreenBackground";
 
 const FILTERS: { key: "all" | VisitStatus; label: string }[] = [
   { key: "all", label: "All" },
@@ -46,7 +44,6 @@ function formatRelative(iso?: string): string {
 }
 
 function LocationCard({ item, onPress }: { item: Location; onPress: () => void }) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const meta = STATUS_META[item.status];
   return (
@@ -110,7 +107,6 @@ function LocationCard({ item, onPress }: { item: Location; onPress: () => void }
 }
 
 export default function LocationsScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { locations, stats } = useLocations();
   const [query, setQuery] = useState<string>("");
@@ -140,7 +136,6 @@ export default function LocationsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenBackground />
       <View style={styles.header}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1 }}>
           <DrawerMenuButton />

@@ -20,16 +20,13 @@ import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system";
 import * as Haptics from "expo-haptics";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { locationsToCSV, jobsToCSV } from "@/utils/csv";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
-import ScreenBackground from "@/components/ScreenBackground";
 
 export default function ExportScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { locations } = useLocations();
   const { jobs } = useJobs();
@@ -122,7 +119,6 @@ export default function ExportScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenBackground />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.headerRow}>
           <DrawerMenuButton />
@@ -240,7 +236,6 @@ export default function ExportScreen() {
 }
 
 function Step({ n, text }: { n: number; text: string }) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   return (
     <View style={styles.stepRow}>

@@ -2,18 +2,15 @@ import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NotebookPen, Plus } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useDayNotes } from "@/providers/DayNotesProvider";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
 import DayNoteModal, { dayKeyLocal, dayLabel } from "@/components/DayNoteModal";
-import ScreenBackground from "@/components/ScreenBackground";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { formatMoney } from "@/types/job";
 
 export default function NotesScreen() {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { notes, setDayNote } = useDayNotes();
   const { locations } = useLocations();
@@ -52,7 +49,6 @@ export default function NotesScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenBackground />
       <View style={styles.headerRow}>
         <DrawerMenuButton />
         <View style={{ flex: 1 }}>

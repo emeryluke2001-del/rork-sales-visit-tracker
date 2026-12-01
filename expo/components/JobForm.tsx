@@ -12,9 +12,7 @@ import {
   FlatList,
 } from "react-native";
 import { Check, ChevronDown } from "lucide-react-native";
-import { useTheme } from "@/providers/ThemeProvider";
-import type { ThemeColors } from "@/constants/theme";
-import ScreenBackground from "@/components/ScreenBackground";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { Job, JobStage, STAGE_META, STAGE_ORDER } from "@/types/job";
 
@@ -27,7 +25,6 @@ interface Props {
 }
 
 export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
-  const { colors: Colors } = useTheme();
   const styles = makeStyles(Colors);
   const { locations } = useLocations();
   const accounts = useMemo(() => locations.filter((l) => l.isAccount), [locations]);
@@ -82,7 +79,6 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={{ flex: 1 }}
     >
-      <ScreenBackground />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -340,7 +336,7 @@ const makeStyles = (Colors: ThemeColors) =>
     padding: 24,
   },
   modalContent: {
-    backgroundColor: Colors.canvasGradient ? "#F6FCF8" : Colors.paper,
+    backgroundColor: Colors.paper,
     borderRadius: 18,
     padding: 18,
     width: "100%",
