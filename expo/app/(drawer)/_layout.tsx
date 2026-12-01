@@ -1,9 +1,17 @@
 import { Drawer } from "expo-router/drawer";
-import { Briefcase, Building2, MapPin, Settings } from "lucide-react-native";
+import { Briefcase, Building2, MapPin, Route as RouteIcon, Settings } from "lucide-react-native";
 import React from "react";
 import Colors from "@/constants/colors";
+import { useSettings } from "@/providers/SettingsProvider";
 
 export default function DrawerLayout() {
+  const { settings } = useSettings();
+  const mode = settings?.businessMode ?? "sales";
+  // Both drawer groups stay registered — Expo Router file routes must always
+  // exist; we only hide the items that don't match the business mode.
+  const showSales = mode !== "routes";
+  const showRoutes = mode === "routes" || mode === "both";
+
   return (
     <Drawer
       screenOptions={{
@@ -20,7 +28,16 @@ export default function DrawerLayout() {
         name="sales"
         options={{
           title: "Sales",
+          drawerItemStyle: showSales ? undefined : { display: "none" },
           drawerIcon: ({ color, size }) => <MapPin color={color} size={size} />,
+        }}
+      />
+      <Drawer.Screen
+        name="routes"
+        options={{
+          title: "Routes",
+          drawerItemStyle: showRoutes ? undefined : { display: "none" },
+          drawerIcon: ({ color, size }) => <RouteIcon color={color} size={size} />,
         }}
       />
       <Drawer.Screen

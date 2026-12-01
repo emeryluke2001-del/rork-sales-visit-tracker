@@ -27,6 +27,8 @@ export interface Job {
   scheduledDate?: string;
   completedDate?: string;
   notes: string;
+  presetId?: string;
+  loggedBy?: string;
   createdAt: string;
   updatedAt: string;
 }

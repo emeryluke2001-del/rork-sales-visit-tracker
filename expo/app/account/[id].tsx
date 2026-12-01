@@ -20,6 +20,8 @@ import {
   Briefcase,
 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
+import ServiceSection from "@/components/ServiceSection";
+import { useSettings } from "@/providers/SettingsProvider";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { STAGE_META, formatMoney } from "@/types/job";
@@ -29,6 +31,9 @@ export default function AccountDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const location = useLocationById(id);
   const { jobsByAccount } = useJobs();
+  const { settings } = useSettings();
+  const routesOn =
+    settings?.businessMode === "routes" || settings?.businessMode === "both";
 
   const jobs = useMemo(
     () => (id ? jobsByAccount[id] ?? [] : []),
@@ -137,6 +142,8 @@ export default function AccountDetailScreen() {
             ) : null}
           </View>
         )}
+
+        {routesOn ? <ServiceSection location={location} /> : null}
 
         <View style={styles.card}>
           <View style={styles.jobHeader}>

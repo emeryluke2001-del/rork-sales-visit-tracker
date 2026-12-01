@@ -1,12 +1,112 @@
 import { router } from "expo-router";
-import { ChevronRight, Shield } from "lucide-react-native";
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ChevronRight, Plus, Shield, Trash2 } from "lucide-react-native";
+import React, { useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Colors from "@/constants/colors";
+import Colors, { type ThemeColors } from "@/constants/colors";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
+import { useSettings } from "@/providers/SettingsProvider";
+import { usePresets } from "@/providers/PresetsProvider";
+import { BusinessMode } from "@/types/settings";
+
+const MODES: { key: BusinessMode; label: string }[] = [
+  { key: "sales", label: "Sales" },
+  { key: "routes", label: "Routes" },
+  { key: "both", label: "Both" },
+];
+
+function PresetRow({
+  name,
+  color,
+  defaultPrice,
+  onName,
+  onPrice,
+  onDelete,
+}: {
+  name: string;
+  color: string;
+  defaultPrice: number;
+  onName: (t: string) => void;
+  onPrice: (n: number) => void;
+  onDelete: () => void;
+}) {
+  const styles = makeStyles(Colors);
+  const [price, setPrice] = useState<string>(String(defaultPrice));
+
+  const commit = (text: string) => {
+    const v = parseFloat(text.replace(/[^0-9.]/g, ""));
+    if (isNaN(v)) {
+      setPrice(String(defaultPrice));
+      onPrice(defaultPrice);
+    } else {
+      setPrice(String(v));
+      onPrice(v);
+    }
+  };
+
+  return (
+    <View style={styles.presetRow}>
+      <View style={[styles.presetDot, { backgroundColor: color }]} />
+      <TextInput
+        value={name}
+        onChangeText={onName}
+        placeholder="Service name"
+        placeholderTextColor={Colors.inkMuted}
+        style={styles.presetNameInput}
+        testID={`preset-name-${name}`}
+      />
+      <TextInput
+        value={price}
+        onChangeText={setPrice}
+        onEndEditing={(e) => commit(e.nativeEvent.text)}
+        keyboardType="decimal-pad"
+        style={styles.presetPriceInput}
+        testID={`preset-price-${name}`}
+      />
+      <Pressable onPress={onDelete} hitSlop={8} testID={`preset-delete-${name}`}>
+        <Trash2 size={16} color={Colors.danger} />
+      </Pressable>
+    </View>
+  );
+}
 
 export default function SettingsScreen() {
+  const styles = makeStyles(Colors);
+  const { settings, updateSettings } = useSettings();
+  const {
+    presets,
+    addPreset,
+    updatePreset,
+    deletePreset,
+    addStarterSet,
+  } = usePresets();
+
+  const mode: BusinessMode = settings?.businessMode ?? "sales";
+  const routesOn = mode === "routes" || mode === "both";
+  const sorted = [...presets].sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const confirmDeletePreset = (id: string, name: string) => {
+    Alert.alert("Delete service?", `"${name}" will be removed. Logged jobs are not affected.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => deletePreset(id) },
+    ]);
+  };
+
+  const modeHint =
+    mode === "sales"
+      ? "Sales visits and job pipeline only."
+      : mode === "routes"
+        ? "Recurring service routes and billing only."
+        : "Sales and service routes together.";
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: Colors.cream }]} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -14,9 +114,91 @@ export default function SettingsScreen() {
           <DrawerMenuButton />
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: Colors.ink }]}>Settings</Text>
-            <Text style={[styles.subtitle, { color: Colors.inkSoft }]}>App info</Text>
+            <Text style={[styles.subtitle, { color: Colors.inkSoft }]}>Business type and app info</Text>
           </View>
         </View>
+
+        <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Business type</Text>
+        <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
+          <View style={styles.segRow}>
+            {MODES.map((m) => {
+              const active = mode === m.key;
+              return (
+                <Pressable
+                  key={m.key}
+                  onPress={() => updateSettings({ businessMode: m.key })}
+                  style={[styles.segBtn, active && styles.segBtnActive]}
+                  testID={`business-mode-${m.key}`}
+                >
+                  <Text style={[styles.segText, active && styles.segTextActive]}>{m.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={[styles.modeHint, { color: Colors.inkMuted }]}>{modeHint}</Text>
+        </View>
+
+        {routesOn ? (
+          <>
+            <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Crew</Text>
+            <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
+              <Text style={[styles.fieldLabel, { color: Colors.ink }]}>Crew member name</Text>
+              <TextInput
+                value={settings?.crewMemberName ?? ""}
+                onChangeText={(t) => updateSettings({ crewMemberName: t })}
+                placeholder="e.g. Mike"
+                placeholderTextColor={Colors.inkMuted}
+                style={[styles.input, { color: Colors.ink }]}
+                testID="input-crew-name"
+              />
+              <Text style={[styles.modeHint, { color: Colors.inkMuted }]}>
+                Recorded on one-tap service jobs.
+              </Text>
+            </View>
+
+            <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Services</Text>
+            <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
+              {sorted.length === 0 ? (
+                <Pressable onPress={addStarterSet} style={styles.starterBtn} testID="add-starter-set">
+                  <Plus size={16} color={Colors.brandText} />
+                  <Text style={[styles.starterText, { color: Colors.brandText }]}>
+                    Add lawn-care starter set (Mowed, Edged, Leaf cleanup)
+                  </Text>
+                </Pressable>
+              ) : (
+                <View style={{ gap: 2 }}>
+                  {sorted.map((p) => (
+                    <PresetRow
+                      key={p.id}
+                      name={p.name}
+                      color={p.color}
+                      defaultPrice={p.defaultPrice}
+                      onName={(t) => updatePreset(p.id, { name: t })}
+                      onPrice={(n) => updatePreset(p.id, { defaultPrice: n })}
+                      onDelete={() => confirmDeletePreset(p.id, p.name || "service")}
+                    />
+                  ))}
+                  <Pressable
+                    onPress={() =>
+                      addPreset({ name: "New service", defaultPrice: 0 })
+                    }
+                    style={styles.addRow}
+                    testID="add-preset"
+                  >
+                    <Plus size={15} color={Colors.navy} />
+                    <Text style={[styles.addRowText, { color: Colors.navy }]}>Add service</Text>
+                  </Pressable>
+                </View>
+              )}
+              {sorted.length > 0 ? (
+                <Text style={[styles.modeHint, { color: Colors.inkMuted, marginTop: 8 }]}>
+                  {presets.length} service{presets.length === 1 ? "" : "s"} · one-tap logging on
+                  each account. Tap a service on an account to log it as a completed job.
+                </Text>
+              ) : null}
+            </View>
+          </>
+        ) : null}
 
         <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>About</Text>
         <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
@@ -40,44 +222,111 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 20, paddingBottom: 40 },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginLeft: -8,
-    marginBottom: 16,
-  },
-  title: { fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },
-  subtitle: { fontSize: 12, marginTop: 2 },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    marginBottom: 10,
-    marginTop: 8,
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: "hidden",
-  },
-  linkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 14,
-    gap: 12,
-  },
-  linkIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  linkLabel: { flex: 1, fontSize: 15, fontWeight: "600" },
-  footer: { fontSize: 12, textAlign: "center", marginTop: 16 },
-});
+const makeStyles = (Colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1 },
+    content: { padding: 20, paddingBottom: 40 },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      marginLeft: -8,
+      marginBottom: 16,
+    },
+    title: { fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },
+    subtitle: { fontSize: 12, marginTop: 2 },
+    sectionTitle: {
+      fontSize: 12,
+      fontWeight: "800",
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      marginBottom: 10,
+      marginTop: 8,
+    },
+    card: {
+      borderRadius: 16,
+      borderWidth: 1,
+      padding: 14,
+      marginBottom: 6,
+    },
+    segRow: { flexDirection: "row", gap: 6 },
+    segBtn: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: Colors.line,
+      alignItems: "center",
+      backgroundColor: Colors.cream,
+    },
+    segBtnActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
+    segText: { fontSize: 13, fontWeight: "700", color: Colors.inkSoft },
+    segTextActive: { color: Colors.onPrimary },
+    modeHint: { fontSize: 12, marginTop: 8, lineHeight: 18 },
+    fieldLabel: { fontSize: 13, fontWeight: "700", marginBottom: 8 },
+    input: {
+      borderWidth: 1,
+      borderColor: Colors.line,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 14,
+      backgroundColor: Colors.cream,
+    },
+    starterBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 10,
+    },
+    starterText: { fontSize: 13, fontWeight: "700", flex: 1 },
+    presetRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 6,
+    },
+    presetDot: { width: 8, height: 8, borderRadius: 4 },
+    presetNameInput: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "600",
+      color: Colors.ink,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.line,
+      paddingVertical: 4,
+    },
+    presetPriceInput: {
+      width: 64,
+      fontSize: 14,
+      color: Colors.ink,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.line,
+      paddingVertical: 4,
+      textAlign: "right",
+    },
+    addRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 10,
+      marginTop: 4,
+    },
+    addRowText: { fontSize: 14, fontWeight: "700" },
+    linkRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 4,
+      gap: 12,
+    },
+    linkIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    linkLabel: { flex: 1, fontSize: 15, fontWeight: "600" },
+    footer: { fontSize: 12, textAlign: "center", marginTop: 16 },
+  });

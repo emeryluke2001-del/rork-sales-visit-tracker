@@ -66,6 +66,10 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
       scheduledDate: scheduledDate.trim() || undefined,
       completedDate: completedDate.trim() || undefined,
       notes: notes.trim(),
+      // Never submit these as undefined — updateJob spreads the patch and
+      // would wipe one-tap service metadata on an unrelated edit.
+      ...(initial?.presetId ? { presetId: initial.presetId } : {}),
+      ...(initial?.loggedBy ? { loggedBy: initial.loggedBy } : {}),
     });
   };
 

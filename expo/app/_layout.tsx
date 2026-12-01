@@ -5,6 +5,8 @@ import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { SettingsProvider } from "@/providers/SettingsProvider";
+import { PresetsProvider } from "@/providers/PresetsProvider";
 import { LocationsProvider } from "@/providers/LocationsProvider";
 import { JobsProvider } from "@/providers/JobsProvider";
 import { DayNotesProvider } from "@/providers/DayNotesProvider";
@@ -26,6 +28,10 @@ function RootLayoutNav() {
       }}
     >
       <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="onboarding"
+        options={{ headerShown: false, gestureEnabled: false }}
+      />
       <Stack.Screen
         name="location/[id]"
         options={{ title: "Location", headerBackTitle: "Back" }}
@@ -89,18 +95,22 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <SafeAreaProvider>
-          <LocationsProvider>
-            <JobsProvider>
-              <DayNotesProvider>
-                <StatusBar style="dark" />
-                <RootLayoutNav />
-              </DayNotesProvider>
-            </JobsProvider>
-          </LocationsProvider>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>
+      <SettingsProvider>
+        <PresetsProvider>
+          <GestureHandlerRootView style={{ flex: 1 }}>
+            <SafeAreaProvider>
+              <LocationsProvider>
+                <JobsProvider>
+                  <DayNotesProvider>
+                    <StatusBar style="dark" />
+                    <RootLayoutNav />
+                  </DayNotesProvider>
+                </JobsProvider>
+              </LocationsProvider>
+            </SafeAreaProvider>
+          </GestureHandlerRootView>
+        </PresetsProvider>
+      </SettingsProvider>
     </QueryClientProvider>
   );
 }

@@ -87,6 +87,11 @@ export default function JobDetailScreen() {
           </View>
           <Text style={styles.heroTitle}>{job.title}</Text>
           <Text style={styles.heroAmount}>{formatMoney(job.amount)}</Text>
+          {job.loggedBy ? (
+            <Text style={{ fontSize: 12, color: Colors.inkMuted, fontWeight: "600" }}>
+              Logged by {job.loggedBy}
+            </Text>
+          ) : null}
         </View>
 
         <Pressable

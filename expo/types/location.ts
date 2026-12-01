@@ -1,5 +1,7 @@
 export type VisitStatus = "prospect" | "active" | "closed" | "cold";
 
+export type ServiceFrequency = "none" | "weekly" | "biweekly" | "every_n_days";
+
 export interface Visit {
   id: string;
   date: string;
@@ -22,6 +24,9 @@ export interface Location {
   visits: Visit[];
   isAccount?: boolean;
   accountSince?: string;
+  serviceFrequency?: ServiceFrequency;
+  serviceIntervalDays?: number;
+  presetPriceOverrides?: Record<string, number>;
   createdAt: string;
   updatedAt: string;
 }

@@ -48,6 +48,30 @@ export function locationsToCSV(locations: Location[]): string {
   return [headers.join(","), ...rows].join("\n");
 }
 
+export function billingJobsToCSV(jobs: Job[], accountNameById: Record<string, string>): string {
+  const headers = [
+    "Account",
+    "Job Title",
+    "Amount",
+    "Stage",
+    "Completed Date",
+    "Notes",
+    "Logged By",
+  ];
+  const rows = jobs.map((j) =>
+    [
+      esc(j.accountId ? accountNameById[j.accountId] ?? "" : ""),
+      esc(j.title),
+      esc(j.amount.toFixed(2)),
+      esc(STAGE_META[j.stage].label),
+      esc(j.completedDate ?? ""),
+      esc(j.notes),
+      esc(j.loggedBy ?? ""),
+    ].join(",")
+  );
+  return [headers.join(","), ...rows].join("\n");
+}
+
 export function jobsToCSV(jobs: Job[], accountNameById: Record<string, string>): string {
   const headers = [
     "Job Title",

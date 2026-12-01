@@ -6,17 +6,19 @@ import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { useDayNotes } from "@/providers/DayNotesProvider";
+import { usePresets } from "@/providers/PresetsProvider";
 
 export default function PrivacyPolicyScreen() {
   const styles = makeStyles(Colors);
   const { locations, deleteAllData } = useLocations();
   const { deleteAllJobs } = useJobs();
   const { deleteAllNotes } = useDayNotes();
+  const { deleteAllPresets } = usePresets();
 
   const confirmDeleteAll = () => {
     Alert.alert(
       "Delete account & data?",
-      "This will permanently erase all locations, contacts, visits, jobs, and notes stored on this device. This cannot be undone.",
+      "This will permanently erase all locations, contacts, visits, jobs, services, and notes stored on this device. This cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -26,6 +28,7 @@ export default function PrivacyPolicyScreen() {
             deleteAllJobs();
             deleteAllData();
             deleteAllNotes();
+            deleteAllPresets();
           },
         },
       ]
