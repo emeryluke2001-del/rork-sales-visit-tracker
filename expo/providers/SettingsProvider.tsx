@@ -24,6 +24,10 @@ function sanitize(raw: unknown): AppSettings | null {
     businessMode: mode,
     onboardingComplete: r.onboardingComplete === true,
     crewMemberName: typeof r.crewMemberName === "string" ? r.crewMemberName : "",
+    myBusinessName: typeof r.myBusinessName === "string" ? r.myBusinessName : "",
+    invoiceThankYou: typeof r.invoiceThankYou === "string" ? r.invoiceThankYou : "",
+    invoicePayInstructions:
+      typeof r.invoicePayInstructions === "string" ? r.invoicePayInstructions : "",
   };
 }
 

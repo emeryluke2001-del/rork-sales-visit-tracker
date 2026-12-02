@@ -13,7 +13,13 @@ export interface InvoiceMeta {
   number: string;
   issueDateKey: string; // local YYYY-MM-DD
   fromName?: string;
+  poNumber?: string;
+  thankYouNote?: string;
+  payInstructions?: string;
 }
+
+export const DEFAULT_THANK_YOU = "Thank you for your business!";
+export const DEFAULT_PAY_INSTRUCTIONS = "Payment due on receipt.";
 
 /** Invoice number from the local month, e.g. INV-202612-A4F9. */
 export function invoiceNumber(accountId: string, issueDateKey: string): string {
@@ -45,6 +51,8 @@ export function buildInvoiceText(
   const lines: string[] = [];
   lines.push(`INVOICE ${meta.number}`);
   lines.push(`Date: ${keyToShortLabel(meta.issueDateKey)}`);
+  if (meta.fromName) lines.push(`From: ${meta.fromName}`);
+  if (meta.poNumber) lines.push(`PO: ${meta.poNumber}`);
   lines.push("");
   lines.push("Bill to:");
   lines.push(account.businessName);
@@ -59,10 +67,154 @@ export function buildInvoiceText(
   }
   lines.push("");
   lines.push(`Total due: ${formatMoney(invoiceTotal(jobs))}`);
-  lines.push("Payment due on receipt. Thank you for your business!");
-  if (meta.fromName) {
-    lines.push("");
-    lines.push(`From: ${meta.fromName}`);
-  }
+  lines.push(meta.payInstructions || DEFAULT_PAY_INSTRUCTIONS);
+  lines.push(meta.thankYouNote || DEFAULT_THANK_YOU);
   return lines.join("\n");
+}
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Print-ready invoice document (same layout language as the in-app sheet:
+ * navy header, cream paper, green total). expo-print renders this to PDF.
+ */
+export function buildInvoiceHtml(
+  meta: InvoiceMeta,
+  account: InvoiceAccount,
+  jobs: Job[]
+): string {
+  const rows = unpaidJobs(jobs)
+    .map((j) => {
+      const date = j.completedDate
+        ? `<span class="date">${esc(keyToShortLabel(j.completedDate))}</span>`
+        : "";
+      return `<tr><td class="line-title">${esc(j.title)}${date}</td><td class="amt">${esc(
+        formatMoney(j.amount)
+      )}</td></tr>`;
+    })
+    .join("\n");
+
+  const fromBlock = meta.fromName
+    ? `<div class="head-row"><span class="head-label">From</span><span class="head-value">${esc(
+        meta.fromName
+      )}</span></div>`
+    : "";
+  const poBlock = meta.poNumber
+    ? `<div class="head-row"><span class="head-label">PO</span><span class="head-value">${esc(
+        meta.poNumber
+      )}</span></div>`
+    : "";
+
+  const billRows = [
+    account.contactName ? `<div class="bill-line">${esc(account.contactName)}</div>` : "",
+    account.address ? `<div class="bill-line">${esc(account.address)}</div>` : "",
+    account.contactPhone ? `<div class="bill-line">${esc(account.contactPhone)}</div>` : "",
+    account.contactEmail ? `<div class="bill-line">${esc(account.contactEmail)}</div>` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+    color: #1F2937;
+    background: #FAF7F2;
+    padding: 36px 40px;
+    -webkit-print-color-adjust: exact;
+  }
+  .sheet { background: #FFFFFF; border: 1px solid #E5E0D8; border-radius: 14px; overflow: hidden; }
+  .head {
+    background: #0E1F3A; color: #FFFFFF;
+    padding: 26px 28px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 24px;
+  }
+  .invoice-word { font-size: 26px; font-weight: 800; letter-spacing: 3px; }
+  .invoice-number { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.72); margin-top: 5px; }
+  .head-right { text-align: right; }
+  .head-row { margin-bottom: 8px; }
+  .head-label {
+    display: block; font-size: 9px; font-weight: 800; letter-spacing: 1.2px;
+    color: rgba(255,255,255,0.55); text-transform: uppercase;
+  }
+  .head-value { display: block; font-size: 13px; font-weight: 700; color: #FFFFFF; margin-top: 2px; }
+  .body { padding: 24px 28px 28px; }
+  .section-label {
+    font-size: 9px; font-weight: 800; letter-spacing: 1.2px;
+    color: #9CA3AF; text-transform: uppercase; margin-bottom: 6px;
+  }
+  .bill-name { font-size: 17px; font-weight: 800; }
+  .bill-line { font-size: 12px; color: #4B5563; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 22px; }
+  th {
+    text-align: left; font-size: 9px; font-weight: 800; letter-spacing: 1.2px;
+    color: #9CA3AF; text-transform: uppercase;
+    border-top: 1px solid #E5E0D8; padding: 9px 0 8px;
+  }
+  th.amt-col, td.amt { text-align: right; }
+  td { padding: 11px 0; border-top: 1px solid #EFEBE4; font-size: 13px; }
+  .date { display: block; font-size: 11px; color: #9CA3AF; margin-top: 3px; }
+  .total-row { display: flex; justify-content: space-between; align-items: center; }
+  .total {
+    margin-top: 18px; background: rgba(17,115,66,0.08); border-radius: 10px;
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .total-label { font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; }
+  .total-value { font-size: 20px; font-weight: 800; color: #117342; }
+  .terms { margin-top: 22px; }
+  .terms-line { font-size: 12px; color: #4B5563; margin-top: 4px; }
+  .footer { text-align: center; font-size: 10px; color: #9CA3AF; margin-top: 20px; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="head">
+      <div>
+        <div class="invoice-word">INVOICE</div>
+        <div class="invoice-number">${esc(meta.number)}</div>
+      </div>
+      <div class="head-right">
+        <div class="head-row">
+          <span class="head-label">Issue date</span>
+          <span class="head-value">${esc(keyToShortLabel(meta.issueDateKey))}</span>
+        </div>
+        ${fromBlock}
+        ${poBlock}
+      </div>
+    </div>
+    <div class="body">
+      <div class="section-label">Bill to</div>
+      <div class="bill-name">${esc(account.businessName)}</div>
+      ${billRows}
+      <table>
+        <thead>
+          <tr><th>Service</th><th class="amt-col">Amount</th></tr>
+        </thead>
+        <tbody>
+          ${rows}
+        </tbody>
+      </table>
+      <div class="total">
+        <span class="total-label">Total due</span>
+        <span class="total-value">${esc(formatMoney(invoiceTotal(jobs)))}</span>
+      </div>
+      <div class="terms">
+        <div class="terms-line">${esc(meta.payInstructions || DEFAULT_PAY_INSTRUCTIONS)}</div>
+        <div class="terms-line">${esc(meta.thankYouNote || DEFAULT_THANK_YOU)}</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">${esc(account.businessName)} · ${esc(meta.number)}</div>
+</body>
+</html>`;
 }

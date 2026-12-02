@@ -166,6 +166,47 @@ export default function SettingsScreen() {
               </Text>
             </View>
 
+            <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Invoice</Text>
+            <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
+              <Text style={[styles.fieldLabel, { color: Colors.ink }]}>Your business name</Text>
+              <TextInput
+                value={settings?.myBusinessName ?? ""}
+                onChangeText={(t) => updateSettings({ myBusinessName: t })}
+                placeholder="e.g. Smith Lawn Care"
+                placeholderTextColor={Colors.inkMuted}
+                style={[styles.input, { color: Colors.ink }]}
+                testID="input-my-business-name"
+              />
+              <Text style={[styles.fieldLabel, { color: Colors.ink, marginTop: 14 }]}>
+                Thank-you message
+              </Text>
+              <TextInput
+                value={settings?.invoiceThankYou ?? ""}
+                onChangeText={(t) => updateSettings({ invoiceThankYou: t })}
+                placeholder="Thank you for your business!"
+                placeholderTextColor={Colors.inkMuted}
+                style={[styles.input, styles.textarea, { color: Colors.ink }]}
+                multiline
+                testID="input-invoice-thank-you"
+              />
+              <Text style={[styles.fieldLabel, { color: Colors.ink, marginTop: 14 }]}>
+                Payment instructions
+              </Text>
+              <TextInput
+                value={settings?.invoicePayInstructions ?? ""}
+                onChangeText={(t) => updateSettings({ invoicePayInstructions: t })}
+                placeholder="Payment due on receipt. Venmo @…, check made out to…"
+                placeholderTextColor={Colors.inkMuted}
+                style={[styles.input, styles.textarea, { color: Colors.ink }]}
+                multiline
+                testID="input-invoice-pay"
+              />
+              <Text style={[styles.modeHint, { color: Colors.inkMuted }]}>
+                The base for every invoice. Invoice #, date, From and PO can still be adjusted
+                per invoice before sharing the PDF.
+              </Text>
+            </View>
+
             <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Services</Text>
             <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
               {sorted.length === 0 ? (
@@ -285,6 +326,7 @@ const makeStyles = (Colors: ThemeColors) =>
       fontSize: 14,
       backgroundColor: Colors.cream,
     },
+    textarea: { minHeight: 70, textAlignVertical: "top" },
     starterBtn: {
       flexDirection: "row",
       alignItems: "center",

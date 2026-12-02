@@ -27,17 +27,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system";
+import * as Print from "expo-print";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { useSettings } from "@/providers/SettingsProvider";
 import { formatMoney } from "@/types/job";
-import { todayKey, keyToShortLabel } from "@/utils/serviceSchedule";
+import { todayKey, keyToShortLabel, parseKey, dateToKey } from "@/utils/serviceSchedule";
 import {
+  buildInvoiceHtml,
   buildInvoiceText,
+  DEFAULT_PAY_INSTRUCTIONS,
+  DEFAULT_THANK_YOU,
   invoiceNumber,
   invoiceTotal,
   unpaidJobs,
+  type InvoiceMeta,
 } from "@/utils/invoice";
 
 export default function InvoiceScreen() {
@@ -60,9 +65,21 @@ export default function InvoiceScreen() {
   const unpaid = useMemo(() => unpaidJobs(jobs), [jobs]);
   const total = useMemo(() => invoiceTotal(jobs), [jobs]);
 
-  const issueDateKey = todayKey();
-  const number = accountId ? invoiceNumber(accountId, issueDateKey) : "INV-—";
-  const fromName = settings?.crewMemberName || undefined;
+  // Invoice details: prefilled, editable per invoice (null/empty = auto).
+  const [numberOverride, setNumberOverride] = useState<string | null>(null);
+  const [dateOverride, setDateOverride] = useState<string | null>(null);
+  const [dateText, setDateText] = useState<string>("");
+  const [fromOverride, setFromOverride] = useState<string | null>(null);
+  const [poDraft, setPoDraft] = useState<string>("");
+
+  const issueDateKey = dateOverride ?? todayKey();
+  const generatedNumber = accountId ? invoiceNumber(accountId, issueDateKey) : "INV-—";
+  const number = numberOverride ?? generatedNumber;
+  const prefillFrom =
+    settings?.myBusinessName || settings?.crewMemberName || "";
+  const fromName = (fromOverride ?? prefillFrom).trim() || undefined;
+  const thankYouNote = settings?.invoiceThankYou || undefined;
+  const payInstructions = settings?.invoicePayInstructions || undefined;
 
   /** Remember which jobs went out on this invoice, so the jobs list can show it. */
   const stampInvoiced = () => {
@@ -75,10 +92,22 @@ export default function InvoiceScreen() {
     );
   };
 
+  const meta: InvoiceMeta = useMemo(
+    () => ({
+      number,
+      issueDateKey,
+      fromName,
+      poNumber: poDraft.trim() || undefined,
+      thankYouNote,
+      payInstructions,
+    }),
+    [number, issueDateKey, fromName, poDraft, thankYouNote, payInstructions]
+  );
+
   const invoiceText = useMemo(() => {
     if (!location) return "";
     return buildInvoiceText(
-      { number, issueDateKey, fromName },
+      meta,
       {
         businessName: location.businessName,
         contactName: location.contactName || undefined,
@@ -87,7 +116,36 @@ export default function InvoiceScreen() {
       },
       jobs
     );
-  }, [location, number, issueDateKey, fromName, jobs]);
+  }, [location, meta, jobs]);
+
+  const invoiceHtml = useMemo(() => {
+    if (!location) return "";
+    return buildInvoiceHtml(
+      meta,
+      {
+        businessName: location.businessName,
+        contactName: location.contactName || undefined,
+        address: location.address || undefined,
+        contactPhone: location.contactPhone || undefined,
+        contactEmail: location.contactEmail || undefined,
+      },
+      jobs
+    );
+  }, [location, meta, jobs]);
+
+  const commitIssueDate = () => {
+    const t = dateText.trim();
+    if (!t) return;
+    const parsed = parseKey(t);
+    if (parsed) {
+      setDateOverride(dateToKey(parsed));
+    }
+    setDateText(""); // invalid input falls back to the current value
+  };
+
+  const commitFrom = () => {
+    if ((fromOverride ?? "").trim() === "") setFromOverride(null);
+  };
 
   if (!location || !location.isAccount) {
     return (
@@ -112,31 +170,45 @@ export default function InvoiceScreen() {
   const onShare = async () => {
     try {
       if (Platform.OS === "web") {
-        const blob = new Blob([invoiceText], { type: "text/plain" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${number}.txt`;
-        a.click();
-        URL.revokeObjectURL(url);
+        // Browsers have no PDF renderer here: open the print sheet, which
+        // saves as PDF. The document is the same print-ready invoice.
+        const w = window.open("", "_blank");
+        if (w) {
+          w.document.write(invoiceHtml);
+          w.document.close();
+          w.focus();
+          w.print();
+        } else {
+          Alert.alert("Pop-up blocked", "Allow pop-ups to print or save the invoice as PDF.");
+        }
         stampInvoiced();
         return;
       }
-      const file = new FileSystem.File(FileSystem.Paths.cache, `${number}.txt`);
-      file.write(invoiceText, { encoding: "utf8" });
+      const printed = await Print.printToFileAsync({ html: invoiceHtml });
+      let uri = printed.uri;
+      try {
+        // Name the file after the invoice before the share sheet opens.
+        const dest = new FileSystem.File(FileSystem.Paths.cache, `${number}.pdf`);
+        if (dest.exists) dest.delete();
+        new FileSystem.File(printed.uri).move(dest);
+        uri = dest.uri;
+      } catch (e) {
+        console.log("[invoice] pdf rename failed", e);
+      }
       const available = await Sharing.isAvailableAsync();
       if (available) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: "text/plain",
+        await Sharing.shareAsync(uri, {
+          mimeType: "application/pdf",
           dialogTitle: "Share invoice",
+          UTI: "com.adobe.pdf",
         });
         stampInvoiced();
       } else {
         Alert.alert("Not available", "Sharing is not available on this device.");
       }
     } catch (e) {
-      console.log("[invoice] share error", e);
-      Alert.alert("Share failed", "Could not create the invoice file.");
+      console.log("[invoice] pdf error", e);
+      Alert.alert("Share failed", "Could not create the invoice PDF.");
     }
   };
 
@@ -228,6 +300,71 @@ export default function InvoiceScreen() {
                   <Text style={styles.headValue}>{fromName}</Text>
                 </>
               ) : null}
+              {poDraft.trim() ? (
+                <>
+                  <Text style={[styles.headLabel, { marginTop: 8 }]}>PO</Text>
+                  <Text style={styles.headValue}>{poDraft.trim()}</Text>
+                </>
+              ) : null}
+            </View>
+          </View>
+
+          {/* Editable details — prefilled, applied to this invoice */}
+          <View style={styles.editBlock}>
+            <View style={styles.editRow}>
+              <View style={[styles.editField, { flex: 2 }]}>
+                <Text style={styles.editFieldLabel}>Invoice #</Text>
+                <TextInput
+                  value={number}
+                  onChangeText={setNumberOverride}
+                  onEndEditing={() => {
+                    if (number.trim() === "") setNumberOverride(null);
+                  }}
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.editInput}
+                  autoCapitalize="characters"
+                  testID="input-invoice-number"
+                />
+              </View>
+              <View style={styles.editField}>
+                <Text style={styles.editFieldLabel}>Issue date</Text>
+                <TextInput
+                  value={dateText || issueDateKey}
+                  onChangeText={setDateText}
+                  onEndEditing={commitIssueDate}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.editInput}
+                  autoCapitalize="none"
+                  testID="input-invoice-date"
+                />
+              </View>
+            </View>
+            <View style={styles.editRow}>
+              <View style={styles.editField}>
+                <Text style={styles.editFieldLabel}>From</Text>
+                <TextInput
+                  value={fromOverride ?? prefillFrom}
+                  onChangeText={setFromOverride}
+                  onEndEditing={commitFrom}
+                  placeholder="Your business name"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.editInput}
+                  testID="input-invoice-from"
+                />
+              </View>
+              <View style={styles.editField}>
+                <Text style={styles.editFieldLabel}>PO #</Text>
+                <TextInput
+                  value={poDraft}
+                  onChangeText={setPoDraft}
+                  placeholder="Optional"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.editInput}
+                  autoCapitalize="characters"
+                  testID="input-invoice-po"
+                />
+              </View>
             </View>
           </View>
 
@@ -312,7 +449,9 @@ export default function InvoiceScreen() {
             <Text style={styles.totalLabel}>Total due</Text>
             <Text style={styles.totalValue}>{formatMoney(total)}</Text>
           </View>
-          <Text style={styles.terms}>Payment due on receipt. Thank you for your business!</Text>
+          <Text style={styles.terms}>
+            {payInstructions || DEFAULT_PAY_INSTRUCTIONS} {thankYouNote || DEFAULT_THANK_YOU}
+          </Text>
         </View>
 
         <Text style={styles.editNote}>
@@ -356,7 +495,7 @@ export default function InvoiceScreen() {
               <Share2 size={17} color={Colors.navy} strokeWidth={2.5} />
             )}
             <Text style={styles.secondaryBtnText}>
-              {Platform.OS === "web" ? "Download" : "Share"}
+              {Platform.OS === "web" ? "Print" : "PDF"}
             </Text>
           </Pressable>
         </View>
@@ -399,6 +538,34 @@ const makeStyles = (Colors: ThemeColors) =>
       textTransform: "uppercase",
     },
     headValue: { fontSize: 13, fontWeight: "700", color: Colors.ink, marginTop: 2 },
+    editBlock: {
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      gap: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.line,
+      backgroundColor: Colors.cream,
+    },
+    editRow: { flexDirection: "row", gap: 10 },
+    editField: { flex: 1 },
+    editFieldLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 0.8,
+      color: Colors.inkMuted,
+      textTransform: "uppercase",
+      marginBottom: 4,
+    },
+    editInput: {
+      borderWidth: 1,
+      borderColor: Colors.line,
+      borderRadius: 9,
+      backgroundColor: Colors.paper,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      fontSize: 13,
+      color: Colors.ink,
+    },
     billTo: { padding: 16, gap: 3 },
     billName: { fontSize: 17, fontWeight: "800", color: Colors.ink, marginTop: 2 },
     billRow: { flexDirection: "row", alignItems: "center", gap: 5 },
