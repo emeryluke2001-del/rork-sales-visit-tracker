@@ -23,6 +23,7 @@ export default function EditLocationScreen() {
     <LocationForm
       submitLabel="Save Changes"
       initial={location}
+      isAccount={!!location.isAccount}
       onSubmit={(value) => {
         updateLocation(location.id, value);
         router.back();

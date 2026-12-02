@@ -89,6 +89,14 @@ function RootLayoutNav() {
         name="invoice/[accountId]"
         options={{ title: "Invoice", headerBackTitle: "Back" }}
       />
+      <Stack.Screen
+        name="service/[accountId]"
+        options={{
+          title: "Log service",
+          presentation: "modal",
+          headerBackTitle: "Close",
+        }}
+      />
     </Stack>
   );
 }

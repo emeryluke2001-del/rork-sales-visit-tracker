@@ -29,6 +29,10 @@ export interface Job {
   notes: string;
   presetId?: string;
   loggedBy?: string;
+  /** Local day the job went out on an invoice. */
+  invoicedAt?: string;
+  /** Invoice number it was billed on, e.g. INV-202612-a1b2. */
+  invoiceNumber?: string;
   createdAt: string;
   updatedAt: string;
 }

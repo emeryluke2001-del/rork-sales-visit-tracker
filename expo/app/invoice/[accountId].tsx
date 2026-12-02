@@ -14,6 +14,7 @@ import {
 import React, { useMemo, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -63,6 +64,17 @@ export default function InvoiceScreen() {
   const number = accountId ? invoiceNumber(accountId, issueDateKey) : "INV-—";
   const fromName = settings?.crewMemberName || undefined;
 
+  /** Remember which jobs went out on this invoice, so the jobs list can show it. */
+  const stampInvoiced = () => {
+    if (!accountId) return;
+    unpaid.forEach((j) =>
+      updateJob(j.id, {
+        invoicedAt: j.invoicedAt ?? issueDateKey,
+        invoiceNumber: j.invoiceNumber ?? number,
+      })
+    );
+  };
+
   const invoiceText = useMemo(() => {
     if (!location) return "";
     return buildInvoiceText(
@@ -88,6 +100,7 @@ export default function InvoiceScreen() {
   const onCopy = async () => {
     try {
       await Clipboard.setStringAsync(invoiceText);
+      stampInvoiced();
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch (e) {
@@ -106,6 +119,7 @@ export default function InvoiceScreen() {
         a.download = `${number}.txt`;
         a.click();
         URL.revokeObjectURL(url);
+        stampInvoiced();
         return;
       }
       const file = new FileSystem.File(FileSystem.Paths.cache, `${number}.txt`);
@@ -116,6 +130,7 @@ export default function InvoiceScreen() {
           mimeType: "text/plain",
           dialogTitle: "Share invoice",
         });
+        stampInvoiced();
       } else {
         Alert.alert("Not available", "Sharing is not available on this device.");
       }
@@ -136,7 +151,13 @@ export default function InvoiceScreen() {
           text: "Mark paid",
           style: "default",
           onPress: () => {
-            unpaid.forEach((j) => updateJob(j.id, { stage: "paid" }));
+            unpaid.forEach((j) =>
+              updateJob(j.id, {
+                stage: "paid",
+                invoicedAt: j.invoicedAt ?? issueDateKey,
+                invoiceNumber: j.invoiceNumber ?? number,
+              })
+            );
             setMarked(true);
             setTimeout(() => setMarked(false), 2400);
           },
@@ -182,7 +203,15 @@ export default function InvoiceScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         {/* The invoice sheet */}
         <View style={styles.sheet}>
           <View style={styles.sheetHead}>
@@ -332,6 +361,7 @@ export default function InvoiceScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

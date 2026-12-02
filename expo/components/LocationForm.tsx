@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { Check } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
-import { STATUS_META, VisitStatus, Location } from "@/types/location";
+import { STATUS_META, VisitStatus, Location, ServiceFrequency } from "@/types/location";
 
 export type LocationFormValue = Omit<Location, "id" | "createdAt" | "updatedAt" | "visits">;
 
@@ -20,11 +20,19 @@ interface Props {
   onSubmit: (value: LocationFormValue, firstVisitNote: string) => void;
   submitLabel: string;
   showFirstVisit?: boolean;
+  /** Shows the service-schedule section (accounts only). */
+  isAccount?: boolean;
 }
 
 const STATUSES: VisitStatus[] = ["prospect", "active", "closed", "cold"];
 
-export default function LocationForm({ initial, onSubmit, submitLabel, showFirstVisit }: Props) {
+const FREQ_OPTIONS: { key: ServiceFrequency; label: string }[] = [
+  { key: "weekly", label: "Weekly" },
+  { key: "biweekly", label: "Bi-Weekly" },
+  { key: "every_n_days", label: "Days" },
+];
+
+export default function LocationForm({ initial, onSubmit, submitLabel, showFirstVisit, isAccount }: Props) {
   const styles = makeStyles(Colors);
   const [businessName, setBusinessName] = useState<string>(initial?.businessName ?? "");
   const [address, setAddress] = useState<string>(initial?.address ?? "");
@@ -34,6 +42,12 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
   const [notes, setNotes] = useState<string>(initial?.notes ?? "");
   const [tagsText, setTagsText] = useState<string>((initial?.tags ?? []).join(", "));
   const [status, setStatus] = useState<VisitStatus>(initial?.status ?? "prospect");
+  const [serviceFrequency, setServiceFrequency] = useState<ServiceFrequency>(
+    initial?.serviceFrequency ?? "none"
+  );
+  const [nDaysText, setNDaysText] = useState<string>(
+    initial?.serviceIntervalDays ? String(initial.serviceIntervalDays) : ""
+  );
   const [firstVisitNote, setFirstVisitNote] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
 
@@ -42,6 +56,7 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
   const handleSubmit = () => {
     if (!valid || submitting) return;
     setSubmitting(true);
+    const n = parseInt(nDaysText.replace(/[^0-9]/g, ""), 10);
     onSubmit({
       businessName: businessName.trim(),
       address: address.trim(),
@@ -57,7 +72,20 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
       latitude: initial?.latitude,
       longitude: initial?.longitude,
       lastVisited: initial?.lastVisited,
+      ...(isAccount
+        ? {
+            serviceFrequency,
+            serviceIntervalDays:
+              serviceFrequency === "every_n_days" && n > 0
+                ? n
+                : initial?.serviceIntervalDays,
+          }
+        : {}),
     }, firstVisitNote);
+  };
+
+  const commitNDays = (text: string) => {
+    setNDaysText(text);
   };
 
   return (
@@ -70,11 +98,11 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Field label="Business Name" required>
+        <Field label="Business or customer name" required>
           <TextInput
             value={businessName}
             onChangeText={setBusinessName}
-            placeholder="Acme Coffee Roasters"
+            placeholder="Acme Coffee Roasters — or Jane Smith"
             placeholderTextColor={Colors.inkMuted}
             style={styles.input}
             testID="input-businessName"
@@ -162,6 +190,64 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
             );
           })}
         </View>
+
+        {isAccount ? (
+          <>
+            <View style={styles.sectionLabel}>
+              <Text style={styles.sectionLabelText}>SERVICE SCHEDULE</Text>
+            </View>
+            <View style={styles.statusRow}>
+              {FREQ_OPTIONS.map((opt) => {
+                const active = serviceFrequency === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => setServiceFrequency(opt.key)}
+                    style={[styles.statusChip, active && styles.freqChipActive]}
+                    testID={`freq-${opt.key}`}
+                  >
+                    <Text
+                      style={[
+                        styles.statusChipText,
+                        active && styles.freqChipTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {serviceFrequency === "every_n_days" ? (
+              <View style={styles.nDaysRow}>
+                <Text style={styles.nDaysLabel}>Every</Text>
+                <TextInput
+                  value={nDaysText}
+                  onChangeText={commitNDays}
+                  onEndEditing={(e) => {
+                    const n = parseInt(e.nativeEvent.text.replace(/[^0-9]/g, ""), 10);
+                    setNDaysText(n > 0 ? String(n) : "");
+                  }}
+                  placeholder="14"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.nDaysInput}
+                  keyboardType="number-pad"
+                  testID="input-interval-days"
+                />
+                <Text style={styles.nDaysLabel}>days</Text>
+              </View>
+            ) : null}
+            {serviceFrequency !== "none" ? (
+              <Pressable onPress={() => setServiceFrequency("none")} hitSlop={8} testID="clear-frequency">
+                <Text style={styles.clearLink}>No schedule</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.freqHint}>
+                How often this account needs service. Shown on the route.
+              </Text>
+            )}
+          </>
+        ) : null}
 
         <Field label="Tags (comma separated)">
           <TextInput
@@ -290,6 +376,36 @@ const makeStyles = (Colors: ThemeColors) =>
     borderColor: Colors.line,
   },
   statusChipText: { fontSize: 13, color: Colors.inkSoft, fontWeight: "600" },
+  freqChipActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
+  freqChipTextActive: { color: Colors.onPrimary, fontWeight: "700" },
+  nDaysRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  nDaysLabel: { fontSize: 13, color: Colors.inkSoft, fontWeight: "600" },
+  nDaysInput: {
+    width: 70,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    fontSize: 14,
+    color: Colors.ink,
+    backgroundColor: Colors.paper,
+    textAlign: "center",
+  },
+  clearLink: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.danger,
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  freqHint: { fontSize: 11, color: Colors.inkMuted, marginTop: -6, marginBottom: 12 },
   submit: {
     marginTop: 16,
     backgroundColor: Colors.primary,

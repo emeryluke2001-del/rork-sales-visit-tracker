@@ -12,7 +12,7 @@ function esc(v: string | number | undefined | null): string {
 
 export function locationsToCSV(locations: Location[]): string {
   const headers = [
-    "Business Name",
+    "Business or Customer Name",
     "Address",
     "Contact Name",
     "Phone",

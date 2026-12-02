@@ -3,6 +3,8 @@ import { ChevronRight, Plus, Shield, Trash2 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -109,7 +111,15 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: Colors.cream }]} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.headerRow}>
           <DrawerMenuButton />
           <View style={{ flex: 1 }}>
@@ -192,8 +202,9 @@ export default function SettingsScreen() {
               )}
               {sorted.length > 0 ? (
                 <Text style={[styles.modeHint, { color: Colors.inkMuted, marginTop: 8 }]}>
-                  {presets.length} service{presets.length === 1 ? "" : "s"} · one-tap logging on
-                  each account. Tap a service on an account to log it as a completed job.
+                  {presets.length} service{presets.length === 1 ? "" : "s"} · tap "Log service" on
+                  an account to log a completed job. Per-account prices are set on the same
+                  screen.
                 </Text>
               ) : null}
             </View>
@@ -218,6 +229,7 @@ export default function SettingsScreen() {
           Sales Manager keeps everything on this device. No account, no cloud.
         </Text>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

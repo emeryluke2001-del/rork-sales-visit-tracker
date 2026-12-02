@@ -12,6 +12,7 @@ export default function NewLocationScreen() {
     <LocationForm
       submitLabel={asAccount ? "Add Account" : "Add Location"}
       showFirstVisit
+      isAccount={asAccount}
       onSubmit={(value, firstVisitNote) => {
         addLocation(
           asAccount

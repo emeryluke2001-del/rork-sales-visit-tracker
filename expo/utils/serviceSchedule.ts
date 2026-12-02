@@ -117,7 +117,7 @@ export function frequencyLabel(loc: Location): string {
     case "weekly":
       return "Weekly";
     case "biweekly":
-      return "Every 2 weeks";
+      return "Bi-Weekly";
     case "every_n_days":
       return `Every ${loc.serviceIntervalDays ?? "?"} days`;
     default:

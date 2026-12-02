@@ -19,13 +19,14 @@ import {
   Receipt,
   Wallet,
   Briefcase,
+  Wrench,
 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
-import ServiceSection from "@/components/ServiceSection";
 import { useSettings } from "@/providers/SettingsProvider";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
-import { STAGE_META, formatMoney } from "@/types/job";
+import { STAGE_META, formatMoney, type Job } from "@/types/job";
+import { computeStop, frequencyLabel, keyToShortLabel, dateToKey } from "@/utils/serviceSchedule";
 
 export default function AccountDetailScreen() {
   const styles = makeStyles(Colors);
@@ -40,6 +41,19 @@ export default function AccountDetailScreen() {
     () => (id ? jobsByAccount[id] ?? [] : []),
     [jobsByAccount, id]
   );
+
+  const stop = useMemo(
+    () => (location && location.isAccount ? computeStop(location, jobs) : null),
+    [location, jobs]
+  );
+
+  /** Small date for a job row: completed day, else the local day it was created. */
+  const jobDateLabel = (j: Job): string => {
+    if (j.completedDate) return keyToShortLabel(j.completedDate);
+    const created = new Date(j.createdAt);
+    if (isNaN(created.getTime())) return "—";
+    return keyToShortLabel(dateToKey(created));
+  };
 
   const totals = useMemo(() => {
     const paid = jobs.filter((j) => j.stage === "paid").reduce((a, j) => a + j.amount, 0);
@@ -144,7 +158,26 @@ export default function AccountDetailScreen() {
           </View>
         )}
 
-        {routesOn ? <ServiceSection location={location} /> : null}
+        {routesOn ? (
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>SERVICE</Text>
+            <Text style={styles.serviceFreq}>{frequencyLabel(location)}</Text>
+            <Text style={styles.serviceSub}>
+              {stop?.lastServiceKey
+                ? `Last service ${keyToShortLabel(stop.lastServiceKey)}`
+                : "No services logged yet"}
+              {stop?.nextDueKey ? ` · next due ${keyToShortLabel(stop.nextDueKey)}` : ""}
+            </Text>
+            <Pressable
+              onPress={() => router.push(`/service/${location.id}`)}
+              style={({ pressed }) => [styles.logBtn, pressed && { opacity: 0.9 }]}
+              testID="log-service-btn"
+            >
+              <Wrench size={15} color={Colors.onPrimary} strokeWidth={2.5} />
+              <Text style={styles.logBtnText}>Log service</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <View style={styles.card}>
           <View style={styles.jobHeader}>
@@ -192,13 +225,32 @@ export default function AccountDetailScreen() {
                     testID={`account-job-${j.id}`}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.jobTitle} numberOfLines={1}>
-                        {j.title}
-                      </Text>
-                      <View style={[styles.stageMini, { backgroundColor: sm.bg }]}>
-                        <Text style={[styles.stageMiniText, { color: sm.color }]}>
-                          {sm.label}
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <Text style={styles.jobTitle} numberOfLines={1}>
+                          {j.title}
                         </Text>
+                        <Text style={styles.jobDate}>{jobDateLabel(j)}</Text>
+                      </View>
+                      <View style={{ flexDirection: "row", gap: 6, marginTop: 4 }}>
+                        <View style={[styles.stageMini, { backgroundColor: sm.bg, marginTop: 0 }]}>
+                          <Text style={[styles.stageMiniText, { color: sm.color }]}>
+                            {sm.label}
+                          </Text>
+                        </View>
+                        {j.invoicedAt ? (
+                          <View
+                            style={[
+                              styles.stageMini,
+                              { backgroundColor: "rgba(17,115,66,0.12)", marginTop: 0 },
+                            ]}
+                          >
+                            <Text
+                              style={[styles.stageMiniText, { color: Colors.brandText }]}
+                            >
+                              Invoiced
+                            </Text>
+                          </View>
+                        ) : null}
                       </View>
                     </View>
                     <Text style={styles.jobAmount}>{formatMoney(j.amount)}</Text>
@@ -316,7 +368,20 @@ const makeStyles = (Colors: ThemeColors) =>
     borderTopWidth: 1,
     borderTopColor: Colors.line,
   },
-  jobTitle: { fontSize: 14, fontWeight: "600", color: Colors.ink },
+  jobTitle: { flex: 1, fontSize: 14, fontWeight: "600", color: Colors.ink },
+  jobDate: { fontSize: 12, color: Colors.inkMuted, fontWeight: "600" },
+  serviceFreq: { fontSize: 17, fontWeight: "800", color: Colors.ink },
+  serviceSub: { fontSize: 13, color: Colors.inkSoft, marginTop: 3, marginBottom: 12 },
+  logBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    backgroundColor: Colors.brand,
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  logBtnText: { color: Colors.onPrimary, fontSize: 14, fontWeight: "800" },
   stageMini: {
     alignSelf: "flex-start",
     paddingHorizontal: 8,
