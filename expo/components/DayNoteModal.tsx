@@ -109,7 +109,7 @@ export default function DayNoteModal({
 const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
   wrap: { flex: 1, justifyContent: "flex-end" },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(8,19,39,0.5)" },
+  backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(8,19,39,0.5)" },
   card: {
     backgroundColor: Colors.paper,
     borderTopLeftRadius: 24,

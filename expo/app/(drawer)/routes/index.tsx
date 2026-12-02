@@ -158,7 +158,7 @@ export default function DueStopsScreen() {
                 stay on the route until you remove them.
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <View style={styles.empty}>
