@@ -1,14 +1,11 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, Stack } from "expo-router";
 import {
   BadgeCheck,
-  Copy,
   Check,
+  Copy,
   FileText,
-  Mail,
-  MapPin,
-  Phone,
   Plus,
-  Share2,
+  Send,
   Trash2,
 } from "lucide-react-native";
 import React, { useMemo, useState } from "react";
@@ -28,6 +25,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system";
 import * as Print from "expo-print";
+import InvoicePreview from "@/components/InvoicePreview";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
@@ -37,13 +35,13 @@ import { todayKey, keyToShortLabel, parseKey, dateToKey } from "@/utils/serviceS
 import {
   buildInvoiceHtml,
   buildInvoiceText,
-  DEFAULT_PAY_INSTRUCTIONS,
-  DEFAULT_THANK_YOU,
   invoiceNumber,
   invoiceTotal,
   unpaidJobs,
   type InvoiceMeta,
 } from "@/utils/invoice";
+
+type Step = "edit" | "review";
 
 export default function InvoiceScreen() {
   const styles = makeStyles(Colors);
@@ -52,11 +50,20 @@ export default function InvoiceScreen() {
   const { jobsByAccount, updateJob, addJob, deleteJob } = useJobs();
   const { settings } = useSettings();
 
+  const [step, setStep] = useState<Step>("edit");
   const [copied, setCopied] = useState(false);
   const [marked, setMarked] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
   // Uncommitted text per job while typing; falls back to the stored job.
   const [titleDrafts, setTitleDrafts] = useState<Record<string, string>>({});
   const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
+  // Invoice details: prefilled, editable per invoice (null/empty = auto).
+  const [numberOverride, setNumberOverride] = useState<string | null>(null);
+  const [dateOverride, setDateOverride] = useState<string | null>(null);
+  const [dateText, setDateText] = useState<string>("");
+  const [fromOverride, setFromOverride] = useState<string | null>(null);
+  const [poDraft, setPoDraft] = useState<string>("");
 
   const jobs = useMemo(
     () => (accountId ? jobsByAccount[accountId] ?? [] : []),
@@ -65,18 +72,10 @@ export default function InvoiceScreen() {
   const unpaid = useMemo(() => unpaidJobs(jobs), [jobs]);
   const total = useMemo(() => invoiceTotal(jobs), [jobs]);
 
-  // Invoice details: prefilled, editable per invoice (null/empty = auto).
-  const [numberOverride, setNumberOverride] = useState<string | null>(null);
-  const [dateOverride, setDateOverride] = useState<string | null>(null);
-  const [dateText, setDateText] = useState<string>("");
-  const [fromOverride, setFromOverride] = useState<string | null>(null);
-  const [poDraft, setPoDraft] = useState<string>("");
-
   const issueDateKey = dateOverride ?? todayKey();
   const generatedNumber = accountId ? invoiceNumber(accountId, issueDateKey) : "INV-—";
   const number = numberOverride ?? generatedNumber;
-  const prefillFrom =
-    settings?.myBusinessName || settings?.crewMemberName || "";
+  const prefillFrom = settings?.myBusinessName || settings?.crewMemberName || "";
   const fromName = (fromOverride ?? prefillFrom).trim() || undefined;
   const thankYouNote = settings?.invoiceThankYou || undefined;
   const payInstructions = settings?.invoicePayInstructions || undefined;
@@ -104,34 +103,26 @@ export default function InvoiceScreen() {
     [number, issueDateKey, fromName, poDraft, thankYouNote, payInstructions]
   );
 
+  const accountBlock = useMemo(() => {
+    if (!location) return null;
+    return {
+      businessName: location.businessName,
+      contactName: location.contactName || undefined,
+      address: location.address || undefined,
+      contactPhone: location.contactPhone || undefined,
+      contactEmail: location.contactEmail || undefined,
+    };
+  }, [location]);
+
   const invoiceText = useMemo(() => {
-    if (!location) return "";
-    return buildInvoiceText(
-      meta,
-      {
-        businessName: location.businessName,
-        contactName: location.contactName || undefined,
-        address: location.address || undefined,
-        contactPhone: location.contactPhone || undefined,
-      },
-      jobs
-    );
-  }, [location, meta, jobs]);
+    if (!accountBlock) return "";
+    return buildInvoiceText(meta, accountBlock, jobs);
+  }, [accountBlock, meta, jobs]);
 
   const invoiceHtml = useMemo(() => {
-    if (!location) return "";
-    return buildInvoiceHtml(
-      meta,
-      {
-        businessName: location.businessName,
-        contactName: location.contactName || undefined,
-        address: location.address || undefined,
-        contactPhone: location.contactPhone || undefined,
-        contactEmail: location.contactEmail || undefined,
-      },
-      jobs
-    );
-  }, [location, meta, jobs]);
+    if (!accountBlock) return "";
+    return buildInvoiceHtml(meta, accountBlock, jobs);
+  }, [accountBlock, meta, jobs]);
 
   const commitIssueDate = () => {
     const t = dateText.trim();
@@ -145,6 +136,26 @@ export default function InvoiceScreen() {
 
   const commitFrom = () => {
     if ((fromOverride ?? "").trim() === "") setFromOverride(null);
+  };
+
+  const commitNumber = () => {
+    if (number.trim() === "") setNumberOverride(null);
+  };
+
+  const commitTitle = (id: string, current: string) => {
+    const draft = titleDrafts[id];
+    if (draft === undefined) return;
+    setTitleDrafts((prev) => ({ ...prev, [id]: "" }));
+    const t = draft.trim();
+    if (t && t !== current) updateJob(id, { title: t });
+  };
+
+  const commitAmount = (id: string, current: number) => {
+    const draft = amountDrafts[id];
+    if (draft === undefined) return;
+    setAmountDrafts((prev) => ({ ...prev, [id]: "" }));
+    const val = parseFloat(draft.replace(/[^0-9.]/g, ""));
+    if (!isNaN(val) && val !== current) updateJob(id, { amount: val });
   };
 
   if (!location || !location.isAccount) {
@@ -167,7 +178,9 @@ export default function InvoiceScreen() {
     }
   };
 
-  const onShare = async () => {
+  const onSend = async () => {
+    if (sending || unpaid.length === 0) return;
+    setSending(true);
     try {
       if (Platform.OS === "web") {
         // Browsers have no PDF renderer here: open the print sheet, which
@@ -180,8 +193,11 @@ export default function InvoiceScreen() {
           w.print();
         } else {
           Alert.alert("Pop-up blocked", "Allow pop-ups to print or save the invoice as PDF.");
+          return;
         }
         stampInvoiced();
+        setSent(true);
+        setTimeout(() => setSent(false), 3000);
         return;
       }
       const printed = await Print.printToFileAsync({ html: invoiceHtml });
@@ -199,16 +215,25 @@ export default function InvoiceScreen() {
       if (available) {
         await Sharing.shareAsync(uri, {
           mimeType: "application/pdf",
-          dialogTitle: "Share invoice",
+          dialogTitle: "Send invoice",
           UTI: "com.adobe.pdf",
         });
         stampInvoiced();
+        setSent(true);
+        setTimeout(() => setSent(false), 3000);
       } else {
         Alert.alert("Not available", "Sharing is not available on this device.");
       }
     } catch (e) {
-      console.log("[invoice] pdf error", e);
-      Alert.alert("Share failed", "Could not create the invoice PDF.");
+      console.log("[invoice] send error", e);
+      Alert.alert(
+        "Send failed",
+        e instanceof Error
+          ? `Could not create the invoice PDF: ${e.message}`
+          : "Could not create the invoice PDF."
+      );
+    } finally {
+      setSending(false);
     }
   };
 
@@ -238,22 +263,6 @@ export default function InvoiceScreen() {
     );
   };
 
-  const commitTitle = (id: string, current: string) => {
-    const draft = titleDrafts[id];
-    setTitleDrafts((prev) => ({ ...prev, [id]: "" }));
-    if (draft === undefined) return;
-    const t = draft.trim();
-    if (t && t !== current) updateJob(id, { title: t });
-  };
-
-  const commitAmount = (id: string, current: number) => {
-    const draft = amountDrafts[id];
-    setAmountDrafts((prev) => ({ ...prev, [id]: "" }));
-    if (draft === undefined) return;
-    const val = parseFloat(draft.replace(/[^0-9.]/g, ""));
-    if (!isNaN(val) && val !== current) updateJob(id, { amount: val });
-  };
-
   const onAddLine = () => {
     addJob({
       accountId: location.id,
@@ -274,234 +283,216 @@ export default function InvoiceScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
-      >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* The invoice sheet */}
-        <View style={styles.sheet}>
-          <View style={styles.sheetHead}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.invoiceWord}>INVOICE</Text>
-              <Text style={styles.invoiceNumber}>{number}</Text>
-            </View>
-            <View style={{ alignItems: "flex-end" }}>
-              <Text style={styles.headLabel}>Issue date</Text>
-              <Text style={styles.headValue}>{keyToShortLabel(issueDateKey)}</Text>
-              {fromName ? (
-                <>
-                  <Text style={[styles.headLabel, { marginTop: 8 }]}>From</Text>
-                  <Text style={styles.headValue}>{fromName}</Text>
-                </>
-              ) : null}
-              {poDraft.trim() ? (
-                <>
-                  <Text style={[styles.headLabel, { marginTop: 8 }]}>PO</Text>
-                  <Text style={styles.headValue}>{poDraft.trim()}</Text>
-                </>
-              ) : null}
-            </View>
-          </View>
+    <>
+      <Stack.Screen options={{ title: step === "edit" ? "Edit invoice" : "Review invoice" }} />
+      <SafeAreaView style={styles.container} edges={["top"]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1 }}
+        >
+          {step === "edit" ? (
+            <ScrollView
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Invoice details — one field per row, prefilled */}
+              <View style={styles.card}>
+                <Text style={styles.cardLabel}>DETAILS</Text>
 
-          {/* Editable details — prefilled, applied to this invoice */}
-          <View style={styles.editBlock}>
-            <View style={styles.editRow}>
-              <View style={[styles.editField, { flex: 2 }]}>
-                <Text style={styles.editFieldLabel}>Invoice #</Text>
+                <Text style={styles.fieldLabel}>Invoice #</Text>
                 <TextInput
                   value={number}
                   onChangeText={setNumberOverride}
-                  onEndEditing={() => {
-                    if (number.trim() === "") setNumberOverride(null);
-                  }}
-                  placeholderTextColor={Colors.inkMuted}
-                  style={styles.editInput}
+                  onEndEditing={commitNumber}
+                  onBlur={commitNumber}
+                  style={styles.input}
                   autoCapitalize="characters"
                   testID="input-invoice-number"
                 />
-              </View>
-              <View style={styles.editField}>
-                <Text style={styles.editFieldLabel}>Issue date</Text>
+
+                <Text style={styles.fieldLabel}>Issue date</Text>
                 <TextInput
                   value={dateText || issueDateKey}
                   onChangeText={setDateText}
                   onEndEditing={commitIssueDate}
+                  onBlur={commitIssueDate}
                   placeholder="YYYY-MM-DD"
                   placeholderTextColor={Colors.inkMuted}
-                  style={styles.editInput}
+                  style={styles.input}
                   autoCapitalize="none"
                   testID="input-invoice-date"
                 />
-              </View>
-            </View>
-            <View style={styles.editRow}>
-              <View style={styles.editField}>
-                <Text style={styles.editFieldLabel}>From</Text>
+
+                <Text style={styles.fieldLabel}>From</Text>
                 <TextInput
                   value={fromOverride ?? prefillFrom}
                   onChangeText={setFromOverride}
                   onEndEditing={commitFrom}
+                  onBlur={commitFrom}
                   placeholder="Your business name"
                   placeholderTextColor={Colors.inkMuted}
-                  style={styles.editInput}
+                  style={styles.input}
                   testID="input-invoice-from"
                 />
-              </View>
-              <View style={styles.editField}>
-                <Text style={styles.editFieldLabel}>PO #</Text>
+
+                <Text style={styles.fieldLabel}>PO # (optional)</Text>
                 <TextInput
                   value={poDraft}
                   onChangeText={setPoDraft}
-                  placeholder="Optional"
+                  placeholder="Customer purchase order number"
                   placeholderTextColor={Colors.inkMuted}
-                  style={styles.editInput}
+                  style={styles.input}
                   autoCapitalize="characters"
                   testID="input-invoice-po"
                 />
               </View>
-            </View>
-          </View>
 
-          <View style={styles.billTo}>
-            <Text style={styles.headLabel}>Bill to</Text>
-            <Text style={styles.billName}>{location.businessName}</Text>
-            {location.contactName ? (
-              <Text style={styles.billLine}>{location.contactName}</Text>
-            ) : null}
-            {location.address ? (
-              <View style={styles.billRow}>
-                <MapPin size={12} color={Colors.inkMuted} />
-                <Text style={styles.billLine}>{location.address}</Text>
-              </View>
-            ) : null}
-            {location.contactPhone ? (
-              <View style={styles.billRow}>
-                <Phone size={12} color={Colors.inkMuted} />
-                <Text style={styles.billLine}>{location.contactPhone}</Text>
-              </View>
-            ) : null}
-            {location.contactEmail ? (
-              <View style={styles.billRow}>
-                <Mail size={12} color={Colors.inkMuted} />
-                <Text style={styles.billLine}>{location.contactEmail}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          {/* Line items — tap a description or amount to edit */}
-          <View style={styles.tableHead}>
-            <Text style={[styles.tableHeadText, { flex: 1 }]}>SERVICE</Text>
-            <Text style={styles.tableHeadText}>DATE</Text>
-            <Text style={[styles.tableHeadText, { textAlign: "right" }]}>AMOUNT</Text>
-            <View style={{ width: 24 }} />
-          </View>
-          {unpaid.length === 0 ? (
-            <View style={styles.allPaid}>
-              <BadgeCheck size={18} color={Colors.brandText} />
-              <Text style={styles.allPaidText}>
-                {marked ? "All marked paid" : "Nothing unpaid — all caught up"}
-              </Text>
-            </View>
-          ) : (
-            unpaid.map((j) => (
-              <View key={j.id} style={styles.lineRow}>
-                <TextInput
-                  value={titleDrafts[j.id] || j.title}
-                  onChangeText={(t) => setTitleDrafts((prev) => ({ ...prev, [j.id]: t }))}
-                  onEndEditing={() => commitTitle(j.id, j.title)}
-                  style={styles.lineTitleInput}
-                  testID={`invoice-line-title-${j.id}`}
-                />
-                <Text style={styles.lineDate}>
-                  {j.completedDate ? keyToShortLabel(j.completedDate) : "—"}
+              {/* Line items — each row editable, saved back to the logged jobs */}
+              <View style={styles.card}>
+                <View style={styles.linesHeader}>
+                  <Text style={styles.cardLabel}>LINES · {formatMoney(total)}</Text>
+                  <Pressable
+                    onPress={onAddLine}
+                    style={styles.addLineBtn}
+                    testID="invoice-add-line"
+                  >
+                    <Plus size={14} color={Colors.onPrimary} strokeWidth={2.5} />
+                    <Text style={styles.addLineText}>Add line</Text>
+                  </Pressable>
+                </View>
+                {unpaid.length === 0 ? (
+                  <View style={styles.allPaid}>
+                    <BadgeCheck size={18} color={Colors.brandText} />
+                    <Text style={styles.allPaidText}>
+                      {marked ? "All marked paid" : "Nothing unpaid — all caught up"}
+                    </Text>
+                  </View>
+                ) : (
+                  unpaid.map((j) => (
+                    <View key={j.id} style={styles.lineRow}>
+                      <View style={{ flex: 1 }}>
+                        <TextInput
+                          value={titleDrafts[j.id] || j.title}
+                          onChangeText={(t) => setTitleDrafts((prev) => ({ ...prev, [j.id]: t }))}
+                          onEndEditing={() => commitTitle(j.id, j.title)}
+                          onBlur={() => commitTitle(j.id, j.title)}
+                          style={styles.lineTitleInput}
+                          testID={`invoice-line-title-${j.id}`}
+                        />
+                        <Text style={styles.lineDate}>
+                          {j.completedDate ? keyToShortLabel(j.completedDate) : "—"}
+                        </Text>
+                      </View>
+                      <TextInput
+                        value={amountDrafts[j.id] || String(j.amount)}
+                        onChangeText={(t) => setAmountDrafts((prev) => ({ ...prev, [j.id]: t }))}
+                        onEndEditing={() => commitAmount(j.id, j.amount)}
+                        onBlur={() => commitAmount(j.id, j.amount)}
+                        keyboardType="decimal-pad"
+                        blurOnSubmit
+                        style={styles.lineAmountInput}
+                        testID={`invoice-line-amount-${j.id}`}
+                      />
+                      <Pressable
+                        onPress={() => onRemoveLine(j.id, j.title)}
+                        hitSlop={6}
+                        style={styles.lineRemove}
+                        testID={`invoice-line-remove-${j.id}`}
+                      >
+                        <Trash2 size={16} color={Colors.danger} />
+                      </Pressable>
+                    </View>
+                  ))
+                )}
+                <Text style={styles.hint}>
+                  Edits here update the account's logged jobs, so Billing stays in sync.
                 </Text>
-                <TextInput
-                  value={amountDrafts[j.id] || String(j.amount)}
-                  onChangeText={(t) => setAmountDrafts((prev) => ({ ...prev, [j.id]: t }))}
-                  onEndEditing={() => commitAmount(j.id, j.amount)}
-                  keyboardType="decimal-pad"
-                  style={styles.lineAmountInput}
-                  testID={`invoice-line-amount-${j.id}`}
-                />
+                {unpaid.length > 0 ? (
+                  <Pressable onPress={onMarkPaid} style={styles.markPaidBtn} testID="invoice-mark-paid">
+                    <Text style={styles.markPaidText}>
+                      {marked ? "All marked paid ✓" : "Mark all paid instead"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <Pressable
+                onPress={() => setStep("review")}
+                disabled={unpaid.length === 0}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  unpaid.length === 0 && { opacity: 0.4 },
+                  pressed && { opacity: 0.9 },
+                ]}
+                testID="invoice-review"
+              >
+                <FileText size={18} color={Colors.onPrimary} strokeWidth={2.5} />
+                <Text style={styles.primaryBtnText}>
+                  Review invoice · {formatMoney(total)}
+                </Text>
+              </Pressable>
+              {unpaid.length === 0 ? (
+                <Text style={styles.hintCenter}>
+                  Nothing unpaid right now. Log a service or add a line first.
+                </Text>
+              ) : null}
+            </ScrollView>
+          ) : (
+            <View style={{ flex: 1 }}>
+              <Text style={styles.reviewHint}>
+                This is exactly what the PDF looks like.
+              </Text>
+              <View style={styles.previewCard}>
+                <InvoicePreview html={invoiceHtml} />
+              </View>
+              <View style={styles.btnRow}>
                 <Pressable
-                  onPress={() => onRemoveLine(j.id, j.title)}
-                  hitSlop={6}
-                  style={styles.lineRemove}
-                  testID={`invoice-line-remove-${j.id}`}
+                  onPress={() => setStep("edit")}
+                  style={styles.secondaryBtn}
+                  testID="invoice-back-edit"
                 >
-                  <Trash2 size={14} color={Colors.danger} />
+                  <Text style={styles.secondaryBtnText}>Edit</Text>
+                </Pressable>
+                <Pressable
+                  onPress={onSend}
+                  disabled={sending || unpaid.length === 0}
+                  style={({ pressed }) => [
+                    styles.sendBtn,
+                    (sending || unpaid.length === 0) && { opacity: 0.5 },
+                    pressed && { opacity: 0.9 },
+                  ]}
+                  testID="invoice-send"
+                >
+                  {sent ? (
+                    <Check size={18} color={Colors.onPrimary} strokeWidth={2.5} />
+                  ) : Platform.OS === "web" ? (
+                    <FileText size={18} color={Colors.onPrimary} strokeWidth={2.5} />
+                  ) : (
+                    <Send size={18} color={Colors.onPrimary} strokeWidth={2.5} />
+                  )}
+                  <Text style={styles.primaryBtnText}>
+                    {sent
+                      ? "PDF shared ✓"
+                      : Platform.OS === "web"
+                        ? "Print / Save PDF"
+                        : "Send PDF"}
+                  </Text>
                 </Pressable>
               </View>
-            ))
+              <Pressable onPress={onCopy} style={styles.copyRow} testID="invoice-copy">
+                {copied ? (
+                  <Check size={14} color={Colors.brandText} strokeWidth={2.5} />
+                ) : (
+                  <Copy size={14} color={Colors.brandText} />
+                )}
+                <Text style={styles.copyRowText}>{copied ? "Copied" : "Copy as text"}</Text>
+              </Pressable>
+            </View>
           )}
-          <Pressable onPress={onAddLine} style={styles.addLineBtn} testID="invoice-add-line">
-            <Plus size={14} color={Colors.navy} strokeWidth={2.5} />
-            <Text style={styles.addLineText}>Add line</Text>
-          </Pressable>
-
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total due</Text>
-            <Text style={styles.totalValue}>{formatMoney(total)}</Text>
-          </View>
-          <Text style={styles.terms}>
-            {payInstructions || DEFAULT_PAY_INSTRUCTIONS} {thankYouNote || DEFAULT_THANK_YOU}
-          </Text>
-        </View>
-
-        <Text style={styles.editNote}>
-          Edits here update the logged job for this account, so Billing stays in sync.
-        </Text>
-
-        {/* Actions */}
-        <Pressable
-          onPress={onMarkPaid}
-          disabled={unpaid.length === 0}
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            unpaid.length === 0 && { opacity: 0.4 },
-            pressed && { opacity: 0.9 },
-          ]}
-          testID="invoice-mark-paid"
-        >
-          {marked ? (
-            <Check size={18} color={Colors.onPrimary} strokeWidth={2.5} />
-          ) : (
-            <BadgeCheck size={18} color={Colors.onPrimary} strokeWidth={2.5} />
-          )}
-          <Text style={styles.primaryBtnText}>
-            {marked ? "Marked paid" : `Mark all paid · ${formatMoney(total)}`}
-          </Text>
-        </Pressable>
-
-        <View style={styles.btnRow}>
-          <Pressable onPress={onCopy} style={styles.secondaryBtn} testID="invoice-copy">
-            {copied ? (
-              <Check size={17} color={Colors.navy} strokeWidth={2.5} />
-            ) : (
-              <Copy size={17} color={Colors.navy} strokeWidth={2.5} />
-            )}
-            <Text style={styles.secondaryBtnText}>{copied ? "Copied" : "Copy"}</Text>
-          </Pressable>
-          <Pressable onPress={onShare} style={styles.secondaryBtn} testID="invoice-share">
-            {Platform.OS === "web" ? (
-              <FileText size={17} color={Colors.navy} strokeWidth={2.5} />
-            ) : (
-              <Share2 size={17} color={Colors.navy} strokeWidth={2.5} />
-            )}
-            <Text style={styles.secondaryBtnText}>
-              {Platform.OS === "web" ? "Print" : "PDF"}
-            </Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </>
   );
 }
 
@@ -509,144 +500,125 @@ const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.cream },
     center: { alignItems: "center", justifyContent: "center" },
-    content: { padding: 20, paddingBottom: 40, gap: 12 },
-    sheet: {
+    content: { padding: 20, paddingBottom: 40, gap: 14 },
+    card: {
       backgroundColor: Colors.paper,
-      borderRadius: 18,
+      borderRadius: 16,
+      padding: 16,
       borderWidth: 1,
       borderColor: Colors.line,
-      overflow: "hidden",
     },
-    sheetHead: {
-      flexDirection: "row",
-      backgroundColor: Colors.navy,
-      padding: 18,
-      alignItems: "flex-start",
-    },
-    invoiceWord: {
-      color: Colors.onPrimary,
-      fontSize: 24,
+    cardLabel: {
+      fontSize: 11,
       fontWeight: "800",
-      letterSpacing: 2,
-    },
-    invoiceNumber: { color: "rgba(255,255,255,0.7)", fontSize: 12, marginTop: 4, fontWeight: "600" },
-    headLabel: {
-      fontSize: 10,
-      fontWeight: "800",
-      letterSpacing: 0.8,
       color: Colors.inkMuted,
-      textTransform: "uppercase",
+      letterSpacing: 1,
+      marginBottom: 10,
     },
-    headValue: { fontSize: 13, fontWeight: "700", color: Colors.ink, marginTop: 2 },
-    editBlock: {
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      gap: 10,
-      borderBottomWidth: 1,
-      borderBottomColor: Colors.line,
+    fieldLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: Colors.inkSoft,
+      marginBottom: 6,
+      marginTop: 10,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: Colors.line,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 14,
+      color: Colors.ink,
       backgroundColor: Colors.cream,
     },
-    editRow: { flexDirection: "row", gap: 10 },
-    editField: { flex: 1 },
-    editFieldLabel: {
-      fontSize: 10,
-      fontWeight: "800",
-      letterSpacing: 0.8,
-      color: Colors.inkMuted,
-      textTransform: "uppercase",
-      marginBottom: 4,
+    linesHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
     },
-    editInput: {
+    addLineBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: Colors.brand,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+    },
+    addLineText: { color: Colors.onPrimary, fontSize: 12, fontWeight: "700" },
+    lineRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 10,
+      borderTopWidth: 1,
+      borderTopColor: Colors.line,
+    },
+    lineTitleInput: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: Colors.ink,
+      paddingVertical: 3,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.line,
+    },
+    lineDate: { fontSize: 11, color: Colors.inkMuted, marginTop: 3 },
+    lineAmountInput: {
+      width: 84,
+      fontSize: 14,
+      fontWeight: "700",
+      color: Colors.ink,
+      paddingVertical: 5,
+      textAlign: "right",
       borderWidth: 1,
       borderColor: Colors.line,
       borderRadius: 9,
-      backgroundColor: Colors.paper,
-      paddingHorizontal: 10,
-      paddingVertical: 7,
-      fontSize: 13,
-      color: Colors.ink,
+      backgroundColor: Colors.cream,
     },
-    billTo: { padding: 16, gap: 3 },
-    billName: { fontSize: 17, fontWeight: "800", color: Colors.ink, marginTop: 2 },
-    billRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-    billLine: { fontSize: 13, color: Colors.inkSoft },
-    tableHead: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderTopWidth: 1,
-      borderTopColor: Colors.line,
-      gap: 10,
-    },
-    tableHeadText: {
-      fontSize: 10,
-      fontWeight: "800",
-      letterSpacing: 0.8,
-      color: Colors.inkMuted,
-      width: 74,
-    },
+    lineRemove: { width: 28, alignItems: "center", padding: 4 },
+    hint: { fontSize: 11, color: Colors.inkMuted, lineHeight: 16, marginTop: 10 },
+    hintCenter: { fontSize: 12, color: Colors.inkMuted, textAlign: "center", lineHeight: 18 },
     allPaid: {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-    },
-    allPaidText: { fontSize: 14, fontWeight: "700", color: Colors.brandText, flex: 1 },
-    lineRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 16,
-      paddingVertical: 7,
-      borderTopWidth: 1,
-      borderTopColor: Colors.line,
-      gap: 10,
-    },
-    lineTitleInput: {
-      flex: 1,
-      fontSize: 14,
-      fontWeight: "600",
-      color: Colors.ink,
-      paddingVertical: 4,
-      borderBottomWidth: 1,
-      borderBottomColor: Colors.line,
-    },
-    lineDate: { fontSize: 12, color: Colors.inkMuted, width: 64 },
-    lineAmountInput: {
-      width: 74,
-      fontSize: 14,
-      fontWeight: "700",
-      color: Colors.ink,
-      paddingVertical: 4,
-      textAlign: "right",
-      borderBottomWidth: 1,
-      borderBottomColor: Colors.line,
-    },
-    lineRemove: { width: 24, alignItems: "center", padding: 4 },
-    addLineBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 5,
-      paddingHorizontal: 16,
       paddingVertical: 10,
     },
-    addLineText: { fontSize: 13, fontWeight: "800", color: Colors.navy },
-    totalRow: {
+    allPaidText: { fontSize: 14, fontWeight: "700", color: Colors.brandText, flex: 1 },
+    markPaidBtn: { alignSelf: "flex-start", paddingVertical: 6, marginTop: 4 },
+    markPaidText: { fontSize: 13, fontWeight: "700", color: Colors.brandText },
+    primaryBtn: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      margin: 16,
-      marginTop: 8,
-      backgroundColor: "rgba(17,115,66,0.08)",
-      borderRadius: 12,
-      padding: 14,
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: Colors.brand,
+      paddingVertical: 15,
+      borderRadius: 14,
     },
-    totalLabel: { fontSize: 13, fontWeight: "800", color: Colors.ink, textTransform: "uppercase", letterSpacing: 0.6 },
-    totalValue: { fontSize: 20, fontWeight: "800", color: Colors.brandText },
-    terms: { fontSize: 11, color: Colors.inkMuted, textAlign: "center", paddingBottom: 16 },
-    editNote: { fontSize: 12, color: Colors.inkMuted, textAlign: "center", lineHeight: 18 },
-    primaryBtn: {
+    primaryBtnText: { color: Colors.onPrimary, fontSize: 15, fontWeight: "700" },
+    reviewHint: {
+      fontSize: 12,
+      color: Colors.inkMuted,
+      textAlign: "center",
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 8,
+    },
+    previewCard: {
+      flex: 1,
+      marginHorizontal: 16,
+      marginBottom: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: Colors.line,
+      backgroundColor: Colors.paper,
+      overflow: "hidden",
+    },
+    btnRow: { flexDirection: "row", gap: 8, paddingHorizontal: 16 },
+    sendBtn: {
+      flex: 2,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
@@ -655,8 +627,6 @@ const makeStyles = (Colors: ThemeColors) =>
       paddingVertical: 14,
       borderRadius: 14,
     },
-    primaryBtnText: { color: Colors.onPrimary, fontSize: 15, fontWeight: "700" },
-    btnRow: { flexDirection: "row", gap: 8 },
     secondaryBtn: {
       flex: 1,
       flexDirection: "row",
@@ -666,9 +636,17 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.paper,
       borderWidth: 1,
       borderColor: Colors.line,
-      paddingVertical: 13,
+      paddingVertical: 14,
       borderRadius: 14,
     },
     secondaryBtnText: { color: Colors.navy, fontSize: 14, fontWeight: "700" },
+    copyRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+    },
+    copyRowText: { fontSize: 13, fontWeight: "700", color: Colors.brandText },
     emptyText: { fontSize: 13, color: Colors.inkMuted, textAlign: "center", lineHeight: 19 },
   });
