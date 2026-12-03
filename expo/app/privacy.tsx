@@ -1,34 +1,63 @@
 import React from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Stack } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useQueryClient } from "@tanstack/react-query";
+import { Stack, router } from "expo-router";
 import { Shield, Trash2 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { useDayNotes } from "@/providers/DayNotesProvider";
 import { usePresets } from "@/providers/PresetsProvider";
+import { useInvoices } from "@/providers/InvoicesProvider";
+import { todayKey, keyToDisplay } from "@/utils/serviceSchedule";
+
+// Every storage key the app writes — cleared by hand after the deletes so no
+// half-written record survives (the providers write asynchronously).
+const ALL_KEYS = [
+  "routelog.locations.v1",
+  "rork.jobs.v1",
+  "routelog.daynotes.v1",
+  "salesmanager.settings.v1",
+  "salesmanager.presets.v1",
+  "routelog.routeorder.v1",
+  "salesmanager.invoices.v1",
+];
 
 export default function PrivacyPolicyScreen() {
   const styles = makeStyles(Colors);
+  const qc = useQueryClient();
   const { locations, deleteAllData } = useLocations();
   const { deleteAllJobs } = useJobs();
   const { deleteAllNotes } = useDayNotes();
   const { deleteAllPresets } = usePresets();
+  const { deleteAllInvoices } = useInvoices();
 
   const confirmDeleteAll = () => {
     Alert.alert(
       "Delete account & data?",
-      "This will permanently erase all locations, contacts, visits, jobs, services, and notes stored on this device. This cannot be undone.",
+      "This will permanently erase all locations, contacts, visits, jobs, routes, services, invoices, and notes stored on this device. This cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Delete Everything",
           style: "destructive",
-          onPress: () => {
+          onPress: async () => {
             deleteAllJobs();
             deleteAllData();
             deleteAllNotes();
             deleteAllPresets();
+            deleteAllInvoices();
+            // Give the async deletes a beat, then wipe every key outright —
+            // including settings, so the app returns to onboarding.
+            await new Promise((r) => setTimeout(r, 50));
+            try {
+              await AsyncStorage.multiRemove(ALL_KEYS);
+            } catch (e) {
+              console.log("[privacy] key wipe error", e);
+            }
+            qc.clear();
+            router.replace("/");
           },
         },
       ]
@@ -48,7 +77,7 @@ export default function PrivacyPolicyScreen() {
             <Shield color={Colors.navy} size={28} />
           </View>
           <Text style={styles.title}>Privacy Policy</Text>
-          <Text style={styles.updated}>Last updated: October 19, 2026</Text>
+          <Text style={styles.updated}>Last updated: {keyToDisplay(todayKey())}</Text>
         </View>
 
         <Section title="Overview">
@@ -59,19 +88,20 @@ export default function PrivacyPolicyScreen() {
 
         <Section title="Information We Collect">
           All data you enter — including location names, addresses, contact
-          details, notes, and visit history — is stored locally on your device.
-          We do not collect, transmit, or sell your personal information.
+          details, notes, visit history, jobs, routes, and invoices — is
+          stored locally on your device. We do not collect, transmit, or sell
+          your personal information.
         </Section>
 
-        <Section title="Google Sheets Export">
-          When you choose to export your data to Google Sheets, the data is
-          sent directly from your device to your own Google account. We do not
-          store or access this data on our servers.
+        <Section title="Manual CSV Export">
+          Exporting to Google Sheets is manual and starts with you: the app
+          copies CSV text to your clipboard or saves a CSV file that you share
+          yourself. Nothing is sent anywhere unless you choose to send it.
         </Section>
 
         <Section title="Data Stays on Your Device">
-          All data stays only on this device. The app does not access your
-          location, contacts, camera, or photos.
+          All data stays only on this device. The app has no servers and does
+          not access your location, contacts, camera, or photos.
         </Section>
 
         <Section title="Data Security">

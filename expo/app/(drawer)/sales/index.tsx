@@ -121,8 +121,10 @@ export default function LocationsScreen() {
         l.businessName.toLowerCase().includes(q) ||
         l.address.toLowerCase().includes(q) ||
         l.contactName.toLowerCase().includes(q) ||
+        (l.contactPhone ?? "").toLowerCase().includes(q) ||
         l.notes.toLowerCase().includes(q) ||
-        l.tags.join(" ").toLowerCase().includes(q)
+        l.tags.join(" ").toLowerCase().includes(q) ||
+        l.visits.some((v) => (v.note ?? "").toLowerCase().includes(q))
       );
     });
   }, [locations, query, filter]);
@@ -161,7 +163,7 @@ export default function LocationsScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search businesses, contacts, notes"
+          placeholder="Search businesses, contacts, phones, notes, visits"
           placeholderTextColor={Colors.inkMuted}
           style={styles.searchInput}
           testID="search-input"

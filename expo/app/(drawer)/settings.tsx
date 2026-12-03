@@ -18,6 +18,7 @@ import DrawerMenuButton from "@/components/DrawerMenuButton";
 import { useSettings } from "@/providers/SettingsProvider";
 import { usePresets } from "@/providers/PresetsProvider";
 import { BusinessMode } from "@/types/settings";
+import { parseMoneyInput } from "@/utils/money";
 
 const MODES: { key: BusinessMode; label: string }[] = [
   { key: "sales", label: "Sales" },
@@ -41,11 +42,25 @@ function PresetRow({
   onDelete: () => void;
 }) {
   const styles = makeStyles(Colors);
+  // Local drafts: the preset only updates on blur / done, not per keystroke.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [price, setPrice] = useState<string>(String(defaultPrice));
 
-  const commit = (text: string) => {
-    const v = parseFloat(text.replace(/[^0-9.]/g, ""));
-    if (isNaN(v)) {
+  const commitName = () => {
+    if (nameDraft === null) return;
+    const t = nameDraft.trim();
+    if (t === "") {
+      // Blank names are not saved — fall back to the last good value.
+      setNameDraft(null);
+      return;
+    }
+    setNameDraft(null);
+    if (t !== name) onName(t);
+  };
+
+  const commitPrice = (text: string) => {
+    const v = parseMoneyInput(text);
+    if (v === null) {
       setPrice(String(defaultPrice));
       onPrice(defaultPrice);
     } else {
@@ -58,8 +73,10 @@ function PresetRow({
     <View style={styles.presetRow}>
       <View style={[styles.presetDot, { backgroundColor: color }]} />
       <TextInput
-        value={name}
-        onChangeText={onName}
+        value={nameDraft ?? name}
+        onChangeText={setNameDraft}
+        onEndEditing={commitName}
+        onBlur={commitName}
         placeholder="Service name"
         placeholderTextColor={Colors.inkMuted}
         style={styles.presetNameInput}
@@ -68,7 +85,8 @@ function PresetRow({
       <TextInput
         value={price}
         onChangeText={setPrice}
-        onEndEditing={(e) => commit(e.nativeEvent.text)}
+        onEndEditing={(e) => commitPrice(e.nativeEvent.text)}
+        onBlur={() => commitPrice(price)}
         keyboardType="decimal-pad"
         style={styles.presetPriceInput}
         testID={`preset-price-${name}`}

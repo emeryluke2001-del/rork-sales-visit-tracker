@@ -23,15 +23,22 @@ import {
 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById, useLocations } from "@/providers/LocationsProvider";
+import { useJobs } from "@/providers/JobsProvider";
 import { STATUS_META } from "@/types/location";
+import { keyToDisplay } from "@/utils/serviceSchedule";
 
 function formatFullDate(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }) + " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (isNaN(d.getTime())) return iso;
+  const key =
+    `${d.getFullYear()}-` +
+    `${String(d.getMonth() + 1).padStart(2, "0")}-` +
+    `${String(d.getDate()).padStart(2, "0")}`;
+  return (
+    keyToDisplay(key) +
+    " · " +
+    d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+  );
 }
 
 export default function LocationDetailScreen() {
@@ -39,6 +46,7 @@ export default function LocationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const location = useLocationById(id);
   const { deleteLocation, deleteVisit, updateLocation } = useLocations();
+  const { jobs, updateJob, deleteJob } = useJobs();
 
   const meta = useMemo(
     () => (location ? STATUS_META[location.status] : null),
@@ -74,14 +82,43 @@ export default function LocationDetailScreen() {
   };
 
   const confirmDelete = () => {
-    const jobsNote = location.isAccount
-      ? " Its jobs will be kept but no longer linked to an account."
-      : "";
-    Alert.alert(
-      "Delete location?",
-      `${location.businessName} will be removed permanently.${jobsNote}`,
-      [
-        { text: "Cancel", style: "cancel" },
+    // Accounts with logged jobs get a choice: keep the jobs (unlinked, still
+    // searchable and billable by name) or remove them with the account.
+    const accountJobs = location.isAccount
+      ? jobs.filter((j) => j.accountId === location.id)
+      : [];
+    if (accountJobs.length > 0) {
+      Alert.alert(
+        `Delete ${location.businessName}?`,
+        `${accountJobs.length} logged job${accountJobs.length === 1 ? "" : "s"} belong${accountJobs.length === 1 ? "s" : ""} to this account.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Keep jobs (unlinked)",
+            style: "default",
+            onPress: () => {
+              accountJobs.forEach((j) =>
+                updateJob(j.id, { accountId: undefined, unlinkedName: location.businessName })
+              );
+              deleteLocation(location.id);
+              router.back();
+            },
+          },
+          {
+            text: "Delete jobs too",
+            style: "destructive",
+            onPress: () => {
+              accountJobs.forEach((j) => deleteJob(j.id));
+              deleteLocation(location.id);
+              router.back();
+            },
+          },
+        ]
+      );
+      return;
+    }
+    Alert.alert("Delete location?", `${location.businessName} will be removed permanently.`, [
+      { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
         style: "destructive",

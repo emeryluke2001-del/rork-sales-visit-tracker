@@ -19,7 +19,7 @@ import {
   StopInfo,
   computeStop,
   frequencyLabel,
-  keyToShortLabel,
+  keyToDisplay,
   todayKey,
 } from "@/utils/serviceSchedule";
 
@@ -109,7 +109,7 @@ export default function DueStopsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Due</Text>
               <Text style={styles.subtitle}>
-                {keyToShortLabel(today)} · {stops.length} stop
+                {keyToDisplay(today)} · {stops.length} stop
                 {stops.length === 1 ? "" : "s"}
                 {overdueCount > 0 ? ` · ${overdueCount} overdue` : ""}
               </Text>
@@ -226,7 +226,7 @@ export default function DueStopsScreen() {
                   {frequencyLabel(loc)}
                   {info
                     ? info.lastServiceKey
-                      ? ` · last serviced ${keyToShortLabel(info.lastServiceKey)}`
+                      ? ` · last serviced ${keyToDisplay(info.lastServiceKey)}`
                       : " · never serviced"
                     : inManual
                       ? " · added to route"
@@ -279,7 +279,7 @@ export default function DueStopsScreen() {
                     <Text style={styles.pickerSubLine} numberOfLines={1}>
                       {frequencyLabel(item.loc)}
                       {item.info?.nextDueKey
-                        ? ` · next due ${keyToShortLabel(item.info.nextDueKey)}`
+                        ? ` · next due ${keyToDisplay(item.info.nextDueKey)}`
                         : ""}
                     </Text>
                   </View>

@@ -8,9 +8,11 @@ import {
   Text,
   TextInput,
   View,
+  Alert,
 } from "react-native";
 import { Check, Trash2 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
+import { keyToDisplay } from "@/utils/serviceSchedule";
 
 export function dayKeyLocal(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
@@ -21,14 +23,9 @@ export function dayKeyLocal(d: Date): string {
 export function dayLabel(key: string): string {
   const parts = key.split("-").map(Number);
   const dt = new Date(parts[0], (parts[1] ?? 1) - 1, parts[2] ?? 1);
-  if (isNaN(dt.getTime())) return key;
-  const opts: Intl.DateTimeFormatOptions = {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  };
-  if (parts[0] !== new Date().getFullYear()) opts.year = "numeric";
-  return dt.toLocaleDateString("en-US", opts);
+  if (isNaN(dt.getTime())) return keyToDisplay(key);
+  const weekday = dt.toLocaleDateString("en-US", { weekday: "short" });
+  return `${weekday} · ${keyToDisplay(key)}`;
 }
 
 interface Props {
@@ -51,6 +48,13 @@ export default function DayNoteModal({
   const styles = makeStyles(Colors);
   const [text, setText] = useState<string>(initial);
   const hasNote = initial.trim().length > 0;
+
+  const confirmDelete = () => {
+    Alert.alert("Delete this note?", "The note for this day will be removed permanently.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: onDelete },
+    ]);
+  };
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -81,7 +85,7 @@ export default function DayNoteModal({
           <View style={styles.btns}>
             {hasNote ? (
               <Pressable
-                onPress={onDelete}
+                onPress={confirmDelete}
                 style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.7 }]}
                 testID="day-note-delete"
               >

@@ -22,7 +22,7 @@ import { useJobs } from "@/providers/JobsProvider";
 import { Job } from "@/types/job";
 import { formatMoney } from "@/types/job";
 import { billingJobsToCSV } from "@/utils/csv";
-import { dateToKey, keyToShortLabel, parseKey } from "@/utils/serviceSchedule";
+import { dateToKey, keyToDisplay, parseKey } from "@/utils/serviceSchedule";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -62,23 +62,36 @@ export default function BillingScreen() {
   const groups = useMemo(() => {
     const map = new Map<string, Job[]>();
     for (const j of monthJobs) {
-      const key = j.accountId ?? "";
+      // Unlinked jobs (their account was deleted) group under their kept name.
+      const key = j.accountId ?? (j.unlinkedName ? `unlinked:${j.unlinkedName}` : "");
       const list = map.get(key) ?? [];
       list.push(j);
       map.set(key, list);
     }
     return Array.from(map.entries())
-      .map(([accountId, list]) => ({
-        accountId,
-        name: accountId ? accountNameById[accountId] ?? "Unknown account" : "No account",
-        jobs: [...list].sort((a, b) => {
-          const ka = a.completedDate ?? "";
-          const kb = b.completedDate ?? "";
-          return ka < kb ? 1 : ka > kb ? -1 : 0;
-        }),
-        paid: list.filter((j) => j.stage === "paid").reduce((a, j) => a + j.amount, 0),
-        owed: list.filter((j) => j.stage === "completed").reduce((a, j) => a + j.amount, 0),
-      }))
+      .map(([groupKey, list]) => {
+        const accountId = groupKey.startsWith("unlinked:") ? "" : groupKey;
+        const unlinkedName = groupKey.startsWith("unlinked:")
+          ? groupKey.slice("unlinked:".length)
+          : undefined;
+        const name = accountId
+          ? accountNameById[accountId] ?? "Unknown account"
+          : unlinkedName
+            ? `Unlinked · ${unlinkedName}`
+            : "No account";
+        return {
+          groupKey,
+          accountId,
+          name,
+          jobs: [...list].sort((a, b) => {
+            const ka = a.completedDate ?? "";
+            const kb = b.completedDate ?? "";
+            return ka < kb ? 1 : ka > kb ? -1 : 0;
+          }),
+          paid: list.filter((j) => j.stage === "paid").reduce((a, j) => a + j.amount, 0),
+          owed: list.filter((j) => j.stage === "completed").reduce((a, j) => a + j.amount, 0),
+        };
+      })
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [monthJobs, accountNameById]);
 
@@ -222,7 +235,7 @@ export default function BillingScreen() {
         </View>
 
         {groups.map((g) => (
-          <View key={g.accountId || "none"} style={styles.groupCard}>
+          <View key={g.groupKey || "none"} style={styles.groupCard}>
             <View style={styles.groupHeader}>
               <FileSpreadsheet size={15} color={Colors.navy} />
               <Text style={styles.groupName} numberOfLines={1}>
@@ -249,7 +262,7 @@ export default function BillingScreen() {
                       {j.title}
                     </Text>
                     <Text style={styles.jobDate}>
-                      {j.completedDate ? keyToShortLabel(j.completedDate) : ""} ·{" "}
+                      {j.completedDate ? keyToDisplay(j.completedDate) : ""} ·{" "}
                       {paid ? "Paid" : "Owed"}
                     </Text>
                   </View>

@@ -217,6 +217,7 @@ export default function LogServiceScreen() {
                     value={priceDisplay(p)}
                     onChangeText={(t) => setPriceText((prev) => ({ ...prev, [p.id]: t }))}
                     onEndEditing={(e) => commitPrice(p, e.nativeEvent.text)}
+                    onBlur={() => commitPrice(p, priceText[p.id] ?? priceDisplay(p))}
                     placeholder={String(p.defaultPrice)}
                     placeholderTextColor={Colors.inkMuted}
                     style={styles.priceInput}

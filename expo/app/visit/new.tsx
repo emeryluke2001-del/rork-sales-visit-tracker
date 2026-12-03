@@ -9,10 +9,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Alert } from "react-native";
 import { Check } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById, useLocations } from "@/providers/LocationsProvider";
 import { router, useLocalSearchParams } from "expo-router";
+import { todayKey, keyToDisplay } from "@/utils/serviceSchedule";
 
 export default function NewVisitScreen() {
   const styles = makeStyles(Colors);
@@ -30,11 +32,23 @@ export default function NewVisitScreen() {
     );
   }
 
-  const save = () => {
+  const doSave = () => {
     if (saving) return;
     setSaving(true);
     addVisit(location.id, note.trim());
     router.back();
+  };
+
+  const save = () => {
+    // An empty note is almost never what the user meant — confirm it.
+    if (note.trim() === "") {
+      Alert.alert("Save empty visit?", "No note will be recorded for this visit.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Save visit", style: "default", onPress: doSave },
+      ]);
+      return;
+    }
+    doSave();
   };
 
   return (
@@ -50,11 +64,8 @@ export default function NewVisitScreen() {
         <Text style={styles.subtitle}>Visiting</Text>
         <Text style={styles.title}>{location.businessName}</Text>
         <Text style={styles.date}>
-          {new Date().toLocaleDateString(undefined, {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-          })}
+          {new Date().toLocaleDateString("en-US", { weekday: "long" })} ·{" "}
+          {keyToDisplay(todayKey())}
         </Text>
 
         <Text style={styles.label}>What happened?</Text>

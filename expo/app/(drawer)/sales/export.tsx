@@ -24,6 +24,7 @@ import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { locationsToCSV, jobsToCSV } from "@/utils/csv";
+import { todayKey, keyToFileDate } from "@/utils/serviceSchedule";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
 
 export default function ExportScreen() {
@@ -78,12 +79,12 @@ export default function ExportScreen() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${which}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `${which}-${keyToFileDate(todayKey())}.csv`;
         a.click();
         URL.revokeObjectURL(url);
         return;
       }
-      const filename = `${which}-${new Date().toISOString().slice(0, 10)}.csv`;
+      const filename = `${which}-${keyToFileDate(todayKey())}.csv`;
       const file = new FileSystem.File(FileSystem.Paths.cache, filename);
       file.write(text, { encoding: "utf8" });
       const uri = file.uri;

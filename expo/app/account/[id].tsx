@@ -26,7 +26,7 @@ import { useSettings } from "@/providers/SettingsProvider";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { STAGE_META, formatMoney, type Job } from "@/types/job";
-import { computeStop, frequencyLabel, keyToShortLabel, dateToKey } from "@/utils/serviceSchedule";
+import { computeStop, frequencyLabel, keyToDisplay, dateToKey } from "@/utils/serviceSchedule";
 
 export default function AccountDetailScreen() {
   const styles = makeStyles(Colors);
@@ -49,10 +49,10 @@ export default function AccountDetailScreen() {
 
   /** Small date for a job row: completed day, else the local day it was created. */
   const jobDateLabel = (j: Job): string => {
-    if (j.completedDate) return keyToShortLabel(j.completedDate);
+    if (j.completedDate) return keyToDisplay(j.completedDate);
     const created = new Date(j.createdAt);
     if (isNaN(created.getTime())) return "—";
-    return keyToShortLabel(dateToKey(created));
+    return keyToDisplay(dateToKey(created));
   };
 
   const totals = useMemo(() => {
@@ -164,9 +164,9 @@ export default function AccountDetailScreen() {
             <Text style={styles.serviceFreq}>{frequencyLabel(location)}</Text>
             <Text style={styles.serviceSub}>
               {stop?.lastServiceKey
-                ? `Last service ${keyToShortLabel(stop.lastServiceKey)}`
+                ? `Last service ${keyToDisplay(stop.lastServiceKey)}`
                 : "No services logged yet"}
-              {stop?.nextDueKey ? ` · next due ${keyToShortLabel(stop.nextDueKey)}` : ""}
+              {stop?.nextDueKey ? ` · next due ${keyToDisplay(stop.nextDueKey)}` : ""}
             </Text>
             <Pressable
               onPress={() => router.push(`/service/${location.id}`)}
@@ -247,7 +247,7 @@ export default function AccountDetailScreen() {
                             <Text
                               style={[styles.stageMiniText, { color: Colors.brandText }]}
                             >
-                              Invoiced
+                              Invoiced {j.invoicedAt ? keyToDisplay(j.invoicedAt) : ""}
                             </Text>
                           </View>
                         ) : null}

@@ -8,17 +8,15 @@ import {
   View,
 } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { Calendar, Pencil, Trash2, Building2 } from "lucide-react-native";
+import { Calendar, Pencil, ReceiptText, Trash2, Building2 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useJobById, useJobs } from "@/providers/JobsProvider";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { STAGE_META, STAGE_ORDER, formatMoney } from "@/types/job";
+import { todayKey, keyToDisplay } from "@/utils/serviceSchedule";
 
-function fmtDate(iso?: string): string {
-  if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? iso + "T12:00:00" : iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+function fmtDate(key?: string): string {
+  return key ? keyToDisplay(key) : "—";
 }
 
 export default function JobDetailScreen() {
@@ -41,7 +39,7 @@ export default function JobDetailScreen() {
   const setStage = (s: (typeof STAGE_ORDER)[number]) => {
     const patch: Partial<typeof job> = { stage: s };
     if ((s === "completed" || s === "paid") && !job.completedDate) {
-      patch.completedDate = new Date().toISOString().slice(0, 10);
+      patch.completedDate = todayKey();
     }
     updateJob(job.id, patch);
   };
@@ -102,7 +100,11 @@ export default function JobDetailScreen() {
           <View style={styles.row}>
             <Building2 size={16} color={Colors.inkSoft} />
             <Text style={styles.rowText}>
-              {account ? account.businessName : "No linked account"}
+              {account
+                ? account.businessName
+                : job.unlinkedName
+                  ? `Unlinked · ${job.unlinkedName}`
+                  : "No linked account"}
             </Text>
           </View>
         </Pressable>
@@ -124,6 +126,15 @@ export default function JobDetailScreen() {
             <Calendar size={15} color={Colors.inkSoft} />
             <Text style={styles.rowText}>Completed: {fmtDate(job.completedDate)}</Text>
           </View>
+          {job.invoicedAt || job.invoiceNumber ? (
+            <View style={styles.row}>
+              <ReceiptText size={15} color={Colors.inkSoft} />
+              <Text style={styles.rowText}>
+                {job.invoicedAt ? `Invoiced on ${fmtDate(job.invoicedAt)}` : "Invoiced"}
+                {job.invoiceNumber ? ` · ${job.invoiceNumber}` : ""}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.card}>

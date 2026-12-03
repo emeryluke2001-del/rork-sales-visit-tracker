@@ -15,6 +15,13 @@ import { Check, ChevronDown } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { Job, JobStage, STAGE_META, STAGE_ORDER } from "@/types/job";
+import {
+  todayKey,
+  keyToDisplay,
+  parseDisplay,
+  formatDateInputDigits,
+} from "@/utils/serviceSchedule";
+import { parseMoneyInput } from "@/utils/money";
 
 export type JobFormValue = Omit<Job, "id" | "createdAt" | "updatedAt">;
 
@@ -36,8 +43,15 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
     initial?.amount !== undefined ? String(initial.amount) : ""
   );
   const [stage, setStage] = useState<JobStage>(initial?.stage ?? "quoted");
-  const [scheduledDate, setScheduledDate] = useState<string>(initial?.scheduledDate ?? "");
-  const [completedDate, setCompletedDate] = useState<string>(initial?.completedDate ?? "");
+  // Dates are shown and typed as MM/DD/YYYY; submitted as local YYYY-MM-DD keys.
+  const [scheduledDisplay, setScheduledDisplay] = useState<string>(
+    initial?.scheduledDate ? keyToDisplay(initial.scheduledDate) : ""
+  );
+  const [completedDisplay, setCompletedDisplay] = useState<string>(
+    initial?.completedDate ? keyToDisplay(initial.completedDate) : ""
+  );
+  const [dateErrors, setDateErrors] = useState<{ scheduled?: string; completed?: string }>({});
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string>(initial?.notes ?? "");
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -45,26 +59,39 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const account = accounts.find((a) => a.id === accountId);
   const valid = title.trim().length > 0;
 
-  // Keystrokes like "111720" become "1117-20"; digits auto-shape into YYYY-MM-DD.
-  const formatDateInput = (raw: string): string => {
-    const digits = raw.replace(/\D/g, "").slice(0, 8);
-    return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)]
-      .filter(Boolean)
-      .join("-");
-  };
-
   const submit = () => {
     if (!valid || submitting) return;
+    let bad = false;
+    const errs: { scheduled?: string; completed?: string } = {};
+    const sText = scheduledDisplay.trim();
+    const cText = completedDisplay.trim();
+    const scheduledKey = sText ? parseDisplay(sText) : "";
+    const completedKey = cText ? parseDisplay(cText) : "";
+    if (sText && !scheduledKey) {
+      errs.scheduled = "Enter a valid date as MM/DD/YYYY";
+      bad = true;
+    }
+    if (cText && !completedKey) {
+      errs.completed = "Enter a valid date as MM/DD/YYYY";
+      bad = true;
+    }
+    const amtText = amountText.trim();
+    const amount = amtText === "" ? 0 : parseMoneyInput(amtText);
+    if (amount === null) {
+      setAmountError("Dollars only, e.g. 42.50");
+      bad = true;
+    }
+    setDateErrors(errs);
+    if (bad) return;
     setSubmitting(true);
-    const amount = parseFloat(amountText.replace(/[^0-9.-]/g, "")) || 0;
     onSubmit({
       accountId,
       title: title.trim(),
       description: description.trim(),
-      amount,
+      amount: amount as number,
       stage,
-      scheduledDate: scheduledDate.trim() || undefined,
-      completedDate: completedDate.trim() || undefined,
+      scheduledDate: scheduledKey || undefined,
+      completedDate: completedKey || undefined,
       notes: notes.trim(),
       // Never submit these as undefined — updateJob spreads the patch and
       // would wipe one-tap service metadata on an unrelated edit.
@@ -133,38 +160,54 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
             <Text style={styles.fieldLabel}>Amount ($)</Text>
             <TextInput
               value={amountText}
-              onChangeText={setAmountText}
+              onChangeText={(t) => {
+                setAmountText(t);
+                if (amountError) setAmountError(null);
+              }}
               placeholder="0.00"
               placeholderTextColor={Colors.inkMuted}
-              style={styles.input}
+              style={[styles.input, amountError ? styles.inputError : null]}
               keyboardType="decimal-pad"
               testID="input-job-amount"
             />
+            {amountError ? <Text style={styles.errorText}>{amountError}</Text> : null}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.fieldLabel}>Scheduled Date</Text>
             <TextInput
-              value={scheduledDate}
-              onChangeText={(t) => setScheduledDate(formatDateInput(t))}
-              placeholder="2026-11-20"
+              value={scheduledDisplay}
+              onChangeText={(t) => {
+                setScheduledDisplay(formatDateInputDigits(t));
+                if (dateErrors.scheduled) setDateErrors((p) => ({ ...p, scheduled: undefined }));
+              }}
+              placeholder="12/15/2026"
               placeholderTextColor={Colors.inkMuted}
-              style={styles.input}
-              autoCapitalize="none"
+              style={[styles.input, dateErrors.scheduled ? styles.inputError : null]}
+              keyboardType="number-pad"
               testID="input-job-scheduled"
             />
+            {dateErrors.scheduled ? (
+              <Text style={styles.errorText}>{dateErrors.scheduled}</Text>
+            ) : null}
           </View>
         </View>
 
         <View style={styles.field}>
           <Text style={styles.fieldLabel}>Completed Date</Text>
           <TextInput
-            value={completedDate}
-            onChangeText={(t) => setCompletedDate(formatDateInput(t))}
-            placeholder="2026-11-25 (set automatically when completed)"
+            value={completedDisplay}
+            onChangeText={(t) => {
+              setCompletedDisplay(formatDateInputDigits(t));
+              if (dateErrors.completed) setDateErrors((p) => ({ ...p, completed: undefined }));
+            }}
+            placeholder="12/15/2026 (set automatically when completed)"
             placeholderTextColor={Colors.inkMuted}
-            style={styles.input}
-            autoCapitalize="none"
+            style={[styles.input, dateErrors.completed ? styles.inputError : null]}
+            keyboardType="number-pad"
           />
+          {dateErrors.completed ? (
+            <Text style={styles.errorText}>{dateErrors.completed}</Text>
+          ) : null}
         </View>
 
         <Text style={styles.sectionLabelText}>STAGE</Text>
@@ -177,8 +220,8 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
                 key={s}
                 onPress={() => {
                   setStage(s);
-                  if ((s === "completed" || s === "paid") && !completedDate) {
-                    setCompletedDate(new Date().toISOString().slice(0, 10));
+                  if ((s === "completed" || s === "paid") && !completedDisplay) {
+                    setCompletedDisplay(keyToDisplay(todayKey()));
                   }
                 }}
                 style={[
@@ -293,6 +336,13 @@ const makeStyles = (Colors: ThemeColors) =>
     fontSize: 15,
     color: Colors.ink,
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : {}),
+  },
+  inputError: { borderColor: Colors.danger },
+  errorText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: Colors.danger,
+    marginTop: 4,
   },
   textarea: { minHeight: 100, textAlignVertical: "top" },
   pickerInput: {

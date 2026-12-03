@@ -5,10 +5,11 @@ import {
   Copy,
   FileText,
   Plus,
+  RotateCcw,
   Send,
   Trash2,
 } from "lucide-react-native";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -30,12 +31,20 @@ import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { useSettings } from "@/providers/SettingsProvider";
+import { useInvoices } from "@/providers/InvoicesProvider";
 import { formatMoney } from "@/types/job";
-import { todayKey, keyToShortLabel, parseKey, dateToKey } from "@/utils/serviceSchedule";
+import {
+  todayKey,
+  keyToDisplay,
+  parseDisplay,
+  formatDateInputDigits,
+} from "@/utils/serviceSchedule";
+import { parseMoneyInput } from "@/utils/money";
 import {
   buildInvoiceHtml,
   buildInvoiceText,
-  invoiceNumber,
+  sequentialInvoiceNumber,
+  invoiceSequence,
   invoiceTotal,
   unpaidJobs,
   type InvoiceMeta,
@@ -47,49 +56,74 @@ export default function InvoiceScreen() {
   const styles = makeStyles(Colors);
   const { accountId } = useLocalSearchParams<{ accountId: string }>();
   const location = useLocationById(accountId);
-  const { jobsByAccount, updateJob, addJob, deleteJob } = useJobs();
-  const { settings } = useSettings();
+  const { jobsByAccount, updateJob, addJob, isLoading: jobsLoading } = useJobs();
+  const { settings, updateSettings } = useSettings();
+  const { invoices, upsertInvoice, isLoading: invoicesLoading } = useInvoices();
 
   const [step, setStep] = useState<Step>("edit");
   const [copied, setCopied] = useState(false);
-  const [marked, setMarked] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [marked, setMarked] = useState(false);
   // Uncommitted text per job while typing; falls back to the stored job.
   const [titleDrafts, setTitleDrafts] = useState<Record<string, string>>({});
   const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
+  const [amountErrors, setAmountErrors] = useState<Record<string, string | undefined>>({});
   // Invoice details: prefilled, editable per invoice (null/empty = auto).
   const [numberOverride, setNumberOverride] = useState<string | null>(null);
   const [dateOverride, setDateOverride] = useState<string | null>(null);
   const [dateText, setDateText] = useState<string>("");
+  const [dateError, setDateError] = useState<string | null>(null);
   const [fromOverride, setFromOverride] = useState<string | null>(null);
   const [poDraft, setPoDraft] = useState<string>("");
+  // Line ids removed from this invoice (restorable; the logged jobs are kept).
+  const [excluded, setExcluded] = useState<string[]>([]);
 
   const jobs = useMemo(
     () => (accountId ? jobsByAccount[accountId] ?? [] : []),
     [jobsByAccount, accountId]
   );
   const unpaid = useMemo(() => unpaidJobs(jobs), [jobs]);
-  const total = useMemo(() => invoiceTotal(jobs), [jobs]);
+  const lineJobs = useMemo(
+    () => unpaid.filter((j) => !excluded.includes(j.id)),
+    [unpaid, excluded]
+  );
+  const total = useMemo(() => invoiceTotal(lineJobs), [lineJobs]);
 
   const issueDateKey = dateOverride ?? todayKey();
-  const generatedNumber = accountId ? invoiceNumber(accountId, issueDateKey) : "INV-—";
-  const number = numberOverride ?? generatedNumber;
+  const autoNumber = sequentialInvoiceNumber(settings?.invoiceCounter ?? 0);
+  const number = numberOverride ?? autoNumber;
   const prefillFrom = settings?.myBusinessName || settings?.crewMemberName || "";
   const fromName = (fromOverride ?? prefillFrom).trim() || undefined;
   const thankYouNote = settings?.invoiceThankYou || undefined;
   const payInstructions = settings?.invoicePayInstructions || undefined;
 
-  /** Remember which jobs went out on this invoice, so the jobs list can show it. */
-  const stampInvoiced = () => {
-    if (!accountId) return;
-    unpaid.forEach((j) =>
-      updateJob(j.id, {
-        invoicedAt: j.invoicedAt ?? issueDateKey,
-        invoiceNumber: j.invoiceNumber ?? number,
-      })
-    );
-  };
+  // Prefill once, after both stores have loaded: if this exact set of unpaid
+  // jobs was already billed on an invoice, reuse its number, date, from and PO
+  // (plus its removed lines); otherwise offer the next sequential number.
+  const initializedRef = useRef(false);
+  useEffect(() => {
+    if (initializedRef.current) return;
+    if (invoicesLoading || jobsLoading) return;
+    initializedRef.current = true;
+    const unpaidIds = new Set(unpaid.map((j) => j.id));
+    const match = invoices.find((r) => {
+      const stamped = unpaid.filter((j) => j.invoiceNumber === r.number);
+      if (stamped.length === 0) return false;
+      const stampedIds = new Set(stamped.map((j) => j.id));
+      const rIds = new Set(r.jobIds);
+      return stampedIds.size === rIds.size && [...stampedIds].every((id) => rIds.has(id));
+    });
+    if (match) {
+      setNumberOverride(match.number);
+      setDateOverride(match.issueDateKey);
+      setFromOverride(match.fromName ?? null);
+      setPoDraft(match.poNumber ?? "");
+      const stillUnpaid = (match.excludedJobIds ?? []).filter((id) => unpaidIds.has(id));
+      if (stillUnpaid.length) setExcluded(stillUnpaid);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invoicesLoading, jobsLoading]);
 
   const meta: InvoiceMeta = useMemo(
     () => ({
@@ -116,22 +150,28 @@ export default function InvoiceScreen() {
 
   const invoiceText = useMemo(() => {
     if (!accountBlock) return "";
-    return buildInvoiceText(meta, accountBlock, jobs);
-  }, [accountBlock, meta, jobs]);
+    return buildInvoiceText(meta, accountBlock, lineJobs);
+  }, [accountBlock, meta, lineJobs]);
 
   const invoiceHtml = useMemo(() => {
     if (!accountBlock) return "";
-    return buildInvoiceHtml(meta, accountBlock, jobs);
-  }, [accountBlock, meta, jobs]);
+    return buildInvoiceHtml(meta, accountBlock, lineJobs);
+  }, [accountBlock, meta, lineJobs]);
 
   const commitIssueDate = () => {
     const t = dateText.trim();
-    if (!t) return;
-    const parsed = parseKey(t);
-    if (parsed) {
-      setDateOverride(dateToKey(parsed));
+    if (!t) {
+      setDateError(null);
+      return;
     }
-    setDateText(""); // invalid input falls back to the current value
+    const parsed = parseDisplay(t);
+    if (parsed) {
+      setDateOverride(parsed);
+      setDateError(null);
+      setDateText("");
+    } else {
+      setDateError("Enter a valid date as MM/DD/YYYY");
+    }
   };
 
   const commitFrom = () => {
@@ -153,9 +193,14 @@ export default function InvoiceScreen() {
   const commitAmount = (id: string, current: number) => {
     const draft = amountDrafts[id];
     if (draft === undefined) return;
+    const val = parseMoneyInput(draft);
+    if (val === null) {
+      setAmountErrors((prev) => ({ ...prev, [id]: "Dollars only, e.g. 42.50" }));
+      return;
+    }
     setAmountDrafts((prev) => ({ ...prev, [id]: "" }));
-    const val = parseFloat(draft.replace(/[^0-9.]/g, ""));
-    if (!isNaN(val) && val !== current) updateJob(id, { amount: val });
+    setAmountErrors((prev) => ({ ...prev, [id]: undefined }));
+    if (val !== current) updateJob(id, { amount: val });
   };
 
   if (!location || !location.isAccount) {
@@ -166,10 +211,40 @@ export default function InvoiceScreen() {
     );
   }
 
+  /**
+   * Records the send once the share/print sheet has actually opened: stamps
+   * the line jobs, saves the invoice record and advances the numbering counter.
+   */
+  const finalizeSend = () => {
+    lineJobs.forEach((j) => {
+      if (!j.invoiceNumber || j.invoiceNumber === number) {
+        updateJob(j.id, {
+          invoiceNumber: number,
+          invoicedAt: j.invoicedAt ?? issueDateKey,
+        });
+      }
+    });
+    upsertInvoice({
+      number,
+      issueDateKey,
+      fromName,
+      poNumber: poDraft.trim() || undefined,
+      jobIds: lineJobs.map((j) => j.id),
+      excludedJobIds: excluded.length ? [...excluded] : undefined,
+      createdAt: new Date().toISOString(),
+    });
+    const seq = invoiceSequence(number);
+    if (seq > 0) {
+      updateSettings({ invoiceCounter: Math.max(settings?.invoiceCounter ?? 0, seq) });
+    }
+    setSent(true);
+    setTimeout(() => setSent(false), 3000);
+  };
+
   const onCopy = async () => {
     try {
+      // Copying text is not a send: nothing is stamped or recorded.
       await Clipboard.setStringAsync(invoiceText);
-      stampInvoiced();
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch (e) {
@@ -179,25 +254,22 @@ export default function InvoiceScreen() {
   };
 
   const onSend = async () => {
-    if (sending || unpaid.length === 0) return;
+    if (sending || lineJobs.length === 0) return;
     setSending(true);
     try {
       if (Platform.OS === "web") {
         // Browsers have no PDF renderer here: open the print sheet, which
         // saves as PDF. The document is the same print-ready invoice.
         const w = window.open("", "_blank");
-        if (w) {
-          w.document.write(invoiceHtml);
-          w.document.close();
-          w.focus();
-          w.print();
-        } else {
+        if (!w) {
           Alert.alert("Pop-up blocked", "Allow pop-ups to print or save the invoice as PDF.");
           return;
         }
-        stampInvoiced();
-        setSent(true);
-        setTimeout(() => setSent(false), 3000);
+        w.document.write(invoiceHtml);
+        w.document.close();
+        w.focus();
+        w.print();
+        finalizeSend();
         return;
       }
       const printed = await Print.printToFileAsync({ html: invoiceHtml });
@@ -218,9 +290,7 @@ export default function InvoiceScreen() {
           dialogTitle: "Send invoice",
           UTI: "com.adobe.pdf",
         });
-        stampInvoiced();
-        setSent(true);
-        setTimeout(() => setSent(false), 3000);
+        finalizeSend();
       } else {
         Alert.alert("Not available", "Sharing is not available on this device.");
       }
@@ -238,23 +308,27 @@ export default function InvoiceScreen() {
   };
 
   const onMarkPaid = () => {
-    if (unpaid.length === 0) return;
+    if (lineJobs.length === 0) return;
     Alert.alert(
       "Mark all paid?",
-      `${unpaid.length} job${unpaid.length === 1 ? "" : "s"} totalling ${formatMoney(total)} will be marked paid.`,
+      `${lineJobs.length} job${lineJobs.length === 1 ? "" : "s"} totalling ${formatMoney(total)} will be marked paid.`,
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Mark paid",
           style: "default",
           onPress: () => {
-            unpaid.forEach((j) =>
-              updateJob(j.id, {
-                stage: "paid",
-                invoicedAt: j.invoicedAt ?? issueDateKey,
-                invoiceNumber: j.invoiceNumber ?? number,
-              })
-            );
+            lineJobs.forEach((j) => {
+              if (!j.invoiceNumber || j.invoiceNumber === number) {
+                updateJob(j.id, {
+                  stage: "paid",
+                  invoiceNumber: number,
+                  invoicedAt: j.invoicedAt ?? issueDateKey,
+                });
+              } else {
+                updateJob(j.id, { stage: "paid" });
+              }
+            });
             setMarked(true);
             setTimeout(() => setMarked(false), 2400);
           },
@@ -275,11 +349,12 @@ export default function InvoiceScreen() {
     });
   };
 
-  const onRemoveLine = (id: string, title: string) => {
-    Alert.alert("Remove this line?", `"${title}" will be deleted from the account's logged jobs.`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => deleteJob(id) },
-    ]);
+  const onRemoveLine = (id: string) => {
+    setExcluded((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const onRestoreLine = (id: string) => {
+    setExcluded((prev) => prev.filter((x) => x !== id));
   };
 
   return (
@@ -313,16 +388,17 @@ export default function InvoiceScreen() {
 
                 <Text style={styles.fieldLabel}>Issue date</Text>
                 <TextInput
-                  value={dateText || issueDateKey}
-                  onChangeText={setDateText}
+                  value={dateText || keyToDisplay(issueDateKey)}
+                  onChangeText={(t) => setDateText(formatDateInputDigits(t))}
                   onEndEditing={commitIssueDate}
                   onBlur={commitIssueDate}
-                  placeholder="YYYY-MM-DD"
+                  placeholder="MM/DD/YYYY"
                   placeholderTextColor={Colors.inkMuted}
-                  style={styles.input}
-                  autoCapitalize="none"
+                  style={[styles.input, dateError ? styles.inputError : null]}
+                  keyboardType="number-pad"
                   testID="input-invoice-date"
                 />
+                {dateError ? <Text style={styles.errorText}>{dateError}</Text> : null}
 
                 <Text style={styles.fieldLabel}>From</Text>
                 <TextInput
@@ -361,7 +437,7 @@ export default function InvoiceScreen() {
                     <Text style={styles.addLineText}>Add line</Text>
                   </Pressable>
                 </View>
-                {unpaid.length === 0 ? (
+                {lineJobs.length === 0 ? (
                   <View style={styles.allPaid}>
                     <BadgeCheck size={18} color={Colors.brandText} />
                     <Text style={styles.allPaidText}>
@@ -369,7 +445,7 @@ export default function InvoiceScreen() {
                     </Text>
                   </View>
                 ) : (
-                  unpaid.map((j) => (
+                  lineJobs.map((j) => (
                     <View key={j.id} style={styles.lineRow}>
                       <View style={{ flex: 1 }}>
                         <TextInput
@@ -381,21 +457,29 @@ export default function InvoiceScreen() {
                           testID={`invoice-line-title-${j.id}`}
                         />
                         <Text style={styles.lineDate}>
-                          {j.completedDate ? keyToShortLabel(j.completedDate) : "—"}
+                          {j.completedDate ? keyToDisplay(j.completedDate) : "—"}
                         </Text>
                       </View>
-                      <TextInput
-                        value={amountDrafts[j.id] || String(j.amount)}
-                        onChangeText={(t) => setAmountDrafts((prev) => ({ ...prev, [j.id]: t }))}
-                        onEndEditing={() => commitAmount(j.id, j.amount)}
-                        onBlur={() => commitAmount(j.id, j.amount)}
-                        keyboardType="decimal-pad"
-                        blurOnSubmit
-                        style={styles.lineAmountInput}
-                        testID={`invoice-line-amount-${j.id}`}
-                      />
+                      <View>
+                        <TextInput
+                          value={amountDrafts[j.id] || String(j.amount)}
+                          onChangeText={(t) => setAmountDrafts((prev) => ({ ...prev, [j.id]: t }))}
+                          onEndEditing={() => commitAmount(j.id, j.amount)}
+                          onBlur={() => commitAmount(j.id, j.amount)}
+                          keyboardType="decimal-pad"
+                          blurOnSubmit
+                          style={[
+                            styles.lineAmountInput,
+                            amountErrors[j.id] ? styles.inputError : null,
+                          ]}
+                          testID={`invoice-line-amount-${j.id}`}
+                        />
+                        {amountErrors[j.id] ? (
+                          <Text style={styles.errorTextSmall}>{amountErrors[j.id]}</Text>
+                        ) : null}
+                      </View>
                       <Pressable
-                        onPress={() => onRemoveLine(j.id, j.title)}
+                        onPress={() => onRemoveLine(j.id)}
                         hitSlop={6}
                         style={styles.lineRemove}
                         testID={`invoice-line-remove-${j.id}`}
@@ -405,10 +489,36 @@ export default function InvoiceScreen() {
                     </View>
                   ))
                 )}
+                {excluded.length > 0 ? (
+                  <View style={styles.removedBox}>
+                    <Text style={styles.removedLabel}>REMOVED FROM THIS INVOICE</Text>
+                    {excluded.map((id) => {
+                      const j = unpaid.find((x) => x.id === id);
+                      if (!j) return null;
+                      return (
+                        <View key={id} style={styles.removedRow}>
+                          <Text style={styles.removedTitle} numberOfLines={1}>
+                            {j.title}
+                          </Text>
+                          <Pressable
+                            onPress={() => onRestoreLine(id)}
+                            style={styles.restoreBtn}
+                            hitSlop={6}
+                            testID={`invoice-line-restore-${id}`}
+                          >
+                            <RotateCcw size={13} color={Colors.brandText} />
+                            <Text style={styles.restoreText}>Restore</Text>
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
                 <Text style={styles.hint}>
-                  Edits here update the account's logged jobs, so Billing stays in sync.
+                  Edits here update the account's logged jobs, so Billing stays in sync. Removed
+                  lines stay on the account for the next invoice.
                 </Text>
-                {unpaid.length > 0 ? (
+                {lineJobs.length > 0 ? (
                   <Pressable onPress={onMarkPaid} style={styles.markPaidBtn} testID="invoice-mark-paid">
                     <Text style={styles.markPaidText}>
                       {marked ? "All marked paid ✓" : "Mark all paid instead"}
@@ -419,10 +529,10 @@ export default function InvoiceScreen() {
 
               <Pressable
                 onPress={() => setStep("review")}
-                disabled={unpaid.length === 0}
+                disabled={lineJobs.length === 0}
                 style={({ pressed }) => [
                   styles.primaryBtn,
-                  unpaid.length === 0 && { opacity: 0.4 },
+                  lineJobs.length === 0 && { opacity: 0.4 },
                   pressed && { opacity: 0.9 },
                 ]}
                 testID="invoice-review"
@@ -432,7 +542,7 @@ export default function InvoiceScreen() {
                   Review invoice · {formatMoney(total)}
                 </Text>
               </Pressable>
-              {unpaid.length === 0 ? (
+              {lineJobs.length === 0 ? (
                 <Text style={styles.hintCenter}>
                   Nothing unpaid right now. Log a service or add a line first.
                 </Text>
@@ -456,10 +566,10 @@ export default function InvoiceScreen() {
                 </Pressable>
                 <Pressable
                   onPress={onSend}
-                  disabled={sending || unpaid.length === 0}
+                  disabled={sending || lineJobs.length === 0}
                   style={({ pressed }) => [
                     styles.sendBtn,
-                    (sending || unpaid.length === 0) && { opacity: 0.5 },
+                    (sending || lineJobs.length === 0) && { opacity: 0.5 },
                     pressed && { opacity: 0.9 },
                   ]}
                   testID="invoice-send"
@@ -532,6 +642,20 @@ const makeStyles = (Colors: ThemeColors) =>
       color: Colors.ink,
       backgroundColor: Colors.cream,
     },
+    inputError: { borderColor: Colors.danger },
+    errorText: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: Colors.danger,
+      marginTop: 4,
+    },
+    errorTextSmall: {
+      fontSize: 10,
+      fontWeight: "600",
+      color: Colors.danger,
+      marginTop: 3,
+      width: 130,
+    },
     linesHeader: {
       flexDirection: "row",
       alignItems: "center",
@@ -577,6 +701,35 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.cream,
     },
     lineRemove: { width: 28, alignItems: "center", padding: 4 },
+    removedBox: {
+      marginTop: 10,
+      borderWidth: 1,
+      borderColor: Colors.line,
+      borderRadius: 10,
+      padding: 10,
+    },
+    removedLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: Colors.inkMuted,
+      letterSpacing: 1,
+      marginBottom: 4,
+    },
+    removedRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      paddingVertical: 6,
+    },
+    removedTitle: {
+      flex: 1,
+      fontSize: 13,
+      color: Colors.inkSoft,
+      textDecorationLine: "line-through",
+    },
+    restoreBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
+    restoreText: { fontSize: 12, fontWeight: "700", color: Colors.brandText },
     hint: { fontSize: 11, color: Colors.inkMuted, lineHeight: 16, marginTop: 10 },
     hintCenter: { fontSize: 12, color: Colors.inkMuted, textAlign: "center", lineHeight: 18 },
     allPaid: {

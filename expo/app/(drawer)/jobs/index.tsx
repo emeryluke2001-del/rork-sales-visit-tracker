@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   Alert,
   FlatList,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -10,11 +11,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Plus, Briefcase, Pencil, Trash2 } from "lucide-react-native";
+import { Check, Plus, Briefcase, Pencil, Trash2 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useJobs } from "@/providers/JobsProvider";
 import { useLocations } from "@/providers/LocationsProvider";
 import { Job, JobStage, STAGE_META, STAGE_ORDER, formatMoney } from "@/types/job";
+import { todayKey, keyToDisplay } from "@/utils/serviceSchedule";
 import * as Haptics from "expo-haptics";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
 
@@ -49,6 +51,8 @@ export default function JobsScreen() {
   const { jobs, updateJob, deleteJob } = useJobs();
   const { locations } = useLocations();
   const [filter, setFilter] = useState<"all" | JobStage>("all");
+  // Stage picker replaces the native Alert (which could not be styled).
+  const [stageTarget, setStageTarget] = useState<Job | null>(null);
 
   const accountName = useMemo(() => {
     const map: Record<string, string> = {};
@@ -67,24 +71,13 @@ export default function JobsScreen() {
     if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
   };
 
-  const promptStageChange = (job: Job) => {
-    Alert.alert(
-      "Set stage",
-      job.title,
-      [
-        ...STAGE_ORDER.map((s) => ({
-          text: STAGE_META[s].label + (job.stage === s ? " ✓" : ""),
-          onPress: () => {
-            const patch: Partial<Job> = { stage: s };
-            if ((s === "completed" || s === "paid") && !job.completedDate) {
-              patch.completedDate = new Date().toISOString().slice(0, 10);
-            }
-            updateJob(job.id, patch);
-          },
-        })),
-        { text: "Cancel", style: "cancel" as const },
-      ]
-    );
+  const pickStage = (job: Job, s: JobStage) => {
+    const patch: Partial<Job> = { stage: s };
+    if ((s === "completed" || s === "paid") && !job.completedDate) {
+      patch.completedDate = todayKey();
+    }
+    updateJob(job.id, patch);
+    setStageTarget(null);
   };
 
   const confirmDelete = (job: Job) => {
@@ -170,15 +163,23 @@ export default function JobsScreen() {
                       {item.title}
                     </Text>
                     <Text style={styles.cardSub} numberOfLines={1}>
-                      {item.accountId ? accountName[item.accountId] ?? "Account" : "No account"}
-                      {item.completedDate ? ` · done ${item.completedDate}` : item.scheduledDate ? ` · sched ${item.scheduledDate}` : ""}
+                      {item.accountId
+                        ? accountName[item.accountId] ?? "Account"
+                        : item.unlinkedName
+                          ? `Unlinked · ${item.unlinkedName}`
+                          : "No account"}
+                      {item.completedDate
+                        ? ` · done ${keyToDisplay(item.completedDate)}`
+                        : item.scheduledDate
+                          ? ` · sched ${keyToDisplay(item.scheduledDate)}`
+                          : ""}
                     </Text>
                   </View>
                   <Text style={styles.amount}>{formatMoney(item.amount)}</Text>
                 </View>
               </Pressable>
               <View style={styles.cardFooter}>
-                <StageChip stage={item.stage} onPress={() => promptStageChange(item)} />
+                <StageChip stage={item.stage} onPress={() => setStageTarget(item)} />
                 <View style={styles.cardActions}>
                   <Pressable
                     onPress={() => router.push(`/job/edit/${item.id}`)}
@@ -217,6 +218,45 @@ export default function JobsScreen() {
           </View>
         }
       />
+
+      {/* Stage picker — a styled sheet instead of the native alert. */}
+      <Modal
+        visible={stageTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setStageTarget(null)}
+      >
+        <Pressable style={styles.pickerOverlay} onPress={() => setStageTarget(null)}>
+          <View style={styles.pickerContent}>
+            <Text style={styles.pickerTitle}>Set stage</Text>
+            {stageTarget ? (
+              <Text style={styles.pickerSub} numberOfLines={1}>
+                {stageTarget.title}
+              </Text>
+            ) : null}
+            {STAGE_ORDER.map((s) => {
+              const meta = STAGE_META[s];
+              const active = stageTarget?.stage === s;
+              return (
+                <Pressable
+                  key={s}
+                  onPress={() => stageTarget && pickStage(stageTarget, s)}
+                  style={[styles.pickerRow, active && styles.pickerRowActive]}
+                  testID={`picker-stage-${s}`}
+                >
+                  <Text style={[styles.pickerRowText, active && { color: meta.color, fontWeight: "700" }]}>
+                    {meta.label}
+                  </Text>
+                  {active ? <Check size={16} color={meta.color} /> : null}
+                </Pressable>
+              );
+            })}
+            <Pressable onPress={() => setStageTarget(null)} style={styles.pickerCancel}>
+              <Text style={styles.pickerCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -301,4 +341,37 @@ const makeStyles = (Colors: ThemeColors) =>
   },
   emptyTitle: { fontSize: 17, fontWeight: "700", color: Colors.ink, marginBottom: 6 },
   emptyText: { fontSize: 14, color: Colors.inkSoft, textAlign: "center", lineHeight: 20 },
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(8,19,39,0.5)",
+    justifyContent: "flex-end",
+  },
+  pickerContent: {
+    backgroundColor: Colors.paper,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
+  },
+  pickerTitle: { fontSize: 17, fontWeight: "800", color: Colors.ink },
+  pickerSub: { fontSize: 13, color: Colors.inkSoft, marginTop: 2, marginBottom: 8 },
+  pickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 13,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  pickerRowActive: { backgroundColor: "rgba(17,115,66,0.08)" },
+  pickerRowText: { fontSize: 15, color: Colors.ink, fontWeight: "600" },
+  pickerCancel: {
+    alignItems: "center",
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.line,
+    marginTop: 8,
+  },
+  pickerCancelText: { fontSize: 14, fontWeight: "700", color: Colors.danger },
   });
