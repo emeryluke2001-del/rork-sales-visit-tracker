@@ -16,11 +16,12 @@ import { Check, Pencil, Undo2, Wrench } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { Preset } from "@/types/preset";
 import { formatMoney } from "@/types/job";
-import { useLocationById } from "@/providers/LocationsProvider";
+import { useLocationById, useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { usePresets } from "@/providers/PresetsProvider";
 import { useSettings } from "@/providers/SettingsProvider";
 import { todayKey } from "@/utils/serviceSchedule";
+import { parseMoneyInput } from "@/utils/money";
 
 interface Snack {
   ids: string[];
@@ -34,6 +35,7 @@ export default function LogServiceScreen() {
   const { presets } = usePresets();
   const { addJob, deleteJob } = useJobs();
   const { settings } = useSettings();
+  const { updateLocation } = useLocations();
 
   const [multi, setMulti] = useState<boolean>(false);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -97,24 +99,32 @@ export default function LogServiceScreen() {
     showSnack([job.id], `Logged ${p.name} · ${formatMoney(job.amount)}`);
   };
 
-  const priceDisplay = (p: Preset): string => priceText[p.id] ?? String(priceFor(p));
+  // The field starts empty with the default as placeholder, so typing never
+  // appends to the old value; a stored override shows as its own text.
+  const priceDisplay = (p: Preset): string => {
+    const override = location.presetPriceOverrides?.[p.id];
+    return priceText[p.id] ?? (override != null ? String(override) : "");
+  };
 
   const commitPrice = (p: Preset, text: string) => {
-    setPriceText((prev) => ({ ...prev, [p.id]: text }));
     const raw = text.trim();
     const next = { ...(location.presetPriceOverrides ?? {}) };
     if (raw === "") {
-      delete next[p.id];
-      // State update from the store read: re-render picks the default up.
-      setPriceText((prev) => ({ ...prev, [p.id]: String(p.defaultPrice) }));
+      // Cleared field: drop the override so the default price applies again.
+      if (next[p.id] !== undefined) {
+        delete next[p.id];
+        updateLocation(location.id, { presetPriceOverrides: next });
+      }
+      setPriceText((prev) => ({ ...prev, [p.id]: "" }));
       return;
     }
-    const val = parseFloat(raw.replace(/[^0-9.]/g, ""));
-    if (!isNaN(val)) {
+    const val = parseMoneyInput(raw);
+    if (val === null) return; // invalid draft stays in the field; nothing saved
+    if (next[p.id] !== val) {
       next[p.id] = val;
-      // State update from the store read: re-render picks the stored value up.
-      setPriceText((prev) => ({ ...prev, [p.id]: String(val) }));
+      updateLocation(location.id, { presetPriceOverrides: next });
     }
+    setPriceText((prev) => ({ ...prev, [p.id]: String(val) }));
   };
 
   const saveBatch = () => {

@@ -44,16 +44,18 @@ function PresetRow({
   const styles = makeStyles(Colors);
   // Local drafts: the preset only updates on blur / done, not per keystroke.
   const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [price, setPrice] = useState<string>(String(defaultPrice));
 
   const commitName = () => {
     if (nameDraft === null) return;
     const t = nameDraft.trim();
     if (t === "") {
-      // Blank names are not saved — fall back to the last good value.
-      setNameDraft(null);
+      // Blank names are not saved: keep the draft and say why.
+      setNameError("Service name can't be empty");
       return;
     }
+    setNameError(null);
     setNameDraft(null);
     if (t !== name) onName(t);
   };
@@ -70,11 +72,15 @@ function PresetRow({
   };
 
   return (
+    <View>
     <View style={styles.presetRow}>
       <View style={[styles.presetDot, { backgroundColor: color }]} />
       <TextInput
         value={nameDraft ?? name}
-        onChangeText={setNameDraft}
+        onChangeText={(t) => {
+          setNameDraft(t);
+          if (nameError) setNameError(null);
+        }}
         onEndEditing={commitName}
         onBlur={commitName}
         placeholder="Service name"
@@ -94,6 +100,21 @@ function PresetRow({
       <Pressable onPress={onDelete} hitSlop={8} testID={`preset-delete-${name}`}>
         <Trash2 size={16} color={Colors.danger} />
       </Pressable>
+    </View>
+    {nameError ? (
+      <Text
+        style={{
+          fontSize: 11,
+          fontWeight: "600",
+          color: Colors.danger,
+          marginTop: -2,
+          marginBottom: 4,
+          marginLeft: 20,
+        }}
+      >
+        {nameError}
+      </Text>
+    ) : null}
     </View>
   );
 }

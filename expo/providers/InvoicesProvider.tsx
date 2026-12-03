@@ -12,6 +12,10 @@ export interface InvoiceRecord {
   issueDateKey: string;
   fromName?: string;
   poNumber?: string;
+  /** Thank-you note as sent (falls back to the Settings default). */
+  message?: string;
+  /** Payment instructions as sent (falls back to the Settings default). */
+  payInstructions?: string;
   /** Job ids billed on this invoice. */
   jobIds: string[];
   /** Job ids the user removed from the lines before sending. */

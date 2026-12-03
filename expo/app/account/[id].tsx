@@ -248,6 +248,7 @@ export default function AccountDetailScreen() {
                               style={[styles.stageMiniText, { color: Colors.brandText }]}
                             >
                               Invoiced {j.invoicedAt ? keyToDisplay(j.invoicedAt) : ""}
+                              {j.invoiceNumber ? ` · ${j.invoiceNumber}` : ""}
                             </Text>
                           </View>
                         ) : null}

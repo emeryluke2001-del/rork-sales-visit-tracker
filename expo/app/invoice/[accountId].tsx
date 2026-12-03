@@ -75,7 +75,11 @@ export default function InvoiceScreen() {
   const [dateText, setDateText] = useState<string>("");
   const [dateError, setDateError] = useState<string | null>(null);
   const [fromOverride, setFromOverride] = useState<string | null>(null);
+  const [fromError, setFromError] = useState<string | null>(null);
   const [poDraft, setPoDraft] = useState<string>("");
+  // Per-invoice message drafts; null = use the sent record or Settings default.
+  const [messageDraft, setMessageDraft] = useState<string | null>(null);
+  const [payDraft, setPayDraft] = useState<string | null>(null);
   // Line ids removed from this invoice (restorable; the logged jobs are kept).
   const [excluded, setExcluded] = useState<string[]>([]);
 
@@ -95,35 +99,46 @@ export default function InvoiceScreen() {
   const number = numberOverride ?? autoNumber;
   const prefillFrom = settings?.myBusinessName || settings?.crewMemberName || "";
   const fromName = (fromOverride ?? prefillFrom).trim() || undefined;
-  const thankYouNote = settings?.invoiceThankYou || undefined;
-  const payInstructions = settings?.invoicePayInstructions || undefined;
+
+  // Previously sent invoice whose exact line-up matches these unpaid jobs.
+  const match = useMemo(() => {
+    if (invoicesLoading || jobsLoading) return null;
+    return (
+      invoices.find((r) => {
+        const stamped = unpaid.filter((j) => j.invoiceNumber === r.number);
+        if (stamped.length === 0) return false;
+        const stampedIds = new Set(stamped.map((j) => j.id));
+        const rIds = new Set(r.jobIds);
+        return stampedIds.size === rIds.size && [...stampedIds].every((id) => rIds.has(id));
+      }) ?? null
+    );
+  }, [invoices, unpaid, invoicesLoading, jobsLoading]);
+
+  // Effective per-invoice text: local edit → sent record → Settings default.
+  const message = messageDraft ?? match?.message ?? settings?.invoiceThankYou ?? "";
+  const payText = payDraft ?? match?.payInstructions ?? settings?.invoicePayInstructions ?? "";
 
   // Prefill once, after both stores have loaded: if this exact set of unpaid
-  // jobs was already billed on an invoice, reuse its number, date, from and PO
-  // (plus its removed lines); otherwise offer the next sequential number.
+  // jobs was already billed on an invoice, reuse its number, date, from, PO,
+  // message (plus its removed lines); otherwise offer the next sequential number.
   const initializedRef = useRef(false);
   useEffect(() => {
     if (initializedRef.current) return;
     if (invoicesLoading || jobsLoading) return;
     initializedRef.current = true;
-    const unpaidIds = new Set(unpaid.map((j) => j.id));
-    const match = invoices.find((r) => {
-      const stamped = unpaid.filter((j) => j.invoiceNumber === r.number);
-      if (stamped.length === 0) return false;
-      const stampedIds = new Set(stamped.map((j) => j.id));
-      const rIds = new Set(r.jobIds);
-      return stampedIds.size === rIds.size && [...stampedIds].every((id) => rIds.has(id));
-    });
     if (match) {
       setNumberOverride(match.number);
       setDateOverride(match.issueDateKey);
       setFromOverride(match.fromName ?? null);
       setPoDraft(match.poNumber ?? "");
+      const unpaidIds = new Set(unpaid.map((j) => j.id));
       const stillUnpaid = (match.excludedJobIds ?? []).filter((id) => unpaidIds.has(id));
       if (stillUnpaid.length) setExcluded(stillUnpaid);
+      setMessageDraft(match.message ?? settings?.invoiceThankYou ?? "");
+      setPayDraft(match.payInstructions ?? settings?.invoicePayInstructions ?? "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invoicesLoading, jobsLoading]);
+  }, [match, invoicesLoading, jobsLoading]);
 
   const meta: InvoiceMeta = useMemo(
     () => ({
@@ -131,10 +146,10 @@ export default function InvoiceScreen() {
       issueDateKey,
       fromName,
       poNumber: poDraft.trim() || undefined,
-      thankYouNote,
-      payInstructions,
+      thankYouNote: message.trim() || undefined,
+      payInstructions: payText.trim() || undefined,
     }),
-    [number, issueDateKey, fromName, poDraft, thankYouNote, payInstructions]
+    [number, issueDateKey, fromName, poDraft, message, payText]
   );
 
   const accountBlock = useMemo(() => {
@@ -211,11 +226,59 @@ export default function InvoiceScreen() {
     );
   }
 
+  /** Full check before Review: mirrors the inline errors shown on the form. */
+  const revalidate = (): boolean => {
+    let ok = true;
+    const t = dateText.trim();
+    if (t && !parseDisplay(t)) {
+      setDateError("Enter a valid date as MM/DD/YYYY");
+      ok = false;
+    } else {
+      setDateError(null);
+    }
+    const errs: Record<string, string | undefined> = {};
+    for (const j of lineJobs) {
+      const d = amountDrafts[j.id];
+      // An empty draft means the stored amount is used (and shown).
+      if (d === undefined || d.trim() === "") {
+        errs[j.id] = undefined;
+        continue;
+      }
+      if (parseMoneyInput(d) === null) {
+        errs[j.id] = "Dollars only, e.g. 42.50";
+        ok = false;
+      } else {
+        errs[j.id] = undefined;
+      }
+    }
+    setAmountErrors(errs);
+    if (!fromName) {
+      setFromError("Enter a From name");
+      ok = false;
+    } else {
+      setFromError(null);
+    }
+    return ok;
+  };
+
+  const onReview = () => {
+    if (lineJobs.length === 0) return;
+    if (!revalidate()) {
+      Alert.alert(
+        "Check the highlighted fields",
+        "Fix the errors on this page, then review again."
+      );
+      return;
+    }
+    setStep("review");
+  };
+
   /**
-   * Records the send once the share/print sheet has actually opened: stamps
-   * the line jobs, saves the invoice record and advances the numbering counter.
+   * Records the send: stamps the line jobs, saves the invoice record (with the
+   * message text) and advances the numbering counter. Runs BEFORE the share or
+   * print dialog opens, so the invoice is saved even if the sheet is cancelled.
    */
-  const finalizeSend = () => {
+  const commitInvoice = () => {
     lineJobs.forEach((j) => {
       if (!j.invoiceNumber || j.invoiceNumber === number) {
         updateJob(j.id, {
@@ -229,6 +292,8 @@ export default function InvoiceScreen() {
       issueDateKey,
       fromName,
       poNumber: poDraft.trim() || undefined,
+      message: message.trim() || undefined,
+      payInstructions: payText.trim() || undefined,
       jobIds: lineJobs.map((j) => j.id),
       excludedJobIds: excluded.length ? [...excluded] : undefined,
       createdAt: new Date().toISOString(),
@@ -237,8 +302,6 @@ export default function InvoiceScreen() {
     if (seq > 0) {
       updateSettings({ invoiceCounter: Math.max(settings?.invoiceCounter ?? 0, seq) });
     }
-    setSent(true);
-    setTimeout(() => setSent(false), 3000);
   };
 
   const onCopy = async () => {
@@ -257,6 +320,9 @@ export default function InvoiceScreen() {
     if (sending || lineJobs.length === 0) return;
     setSending(true);
     try {
+      // Save first: the invoice is recorded before anything opens, and the
+      // PDF below is unchanged (stamping only numbers the jobs).
+      commitInvoice();
       if (Platform.OS === "web") {
         // Browsers have no PDF renderer here: open the print sheet, which
         // saves as PDF. The document is the same print-ready invoice.
@@ -269,31 +335,32 @@ export default function InvoiceScreen() {
         w.document.close();
         w.focus();
         w.print();
-        finalizeSend();
-        return;
-      }
-      const printed = await Print.printToFileAsync({ html: invoiceHtml });
-      let uri = printed.uri;
-      try {
-        // Name the file after the invoice before the share sheet opens.
-        const dest = new FileSystem.File(FileSystem.Paths.cache, `${number}.pdf`);
-        if (dest.exists) dest.delete();
-        new FileSystem.File(printed.uri).move(dest);
-        uri = dest.uri;
-      } catch (e) {
-        console.log("[invoice] pdf rename failed", e);
-      }
-      const available = await Sharing.isAvailableAsync();
-      if (available) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "application/pdf",
-          dialogTitle: "Send invoice",
-          UTI: "com.adobe.pdf",
-        });
-        finalizeSend();
       } else {
-        Alert.alert("Not available", "Sharing is not available on this device.");
+        const printed = await Print.printToFileAsync({ html: invoiceHtml });
+        let uri = printed.uri;
+        try {
+          // Name the file after the invoice before the share sheet opens.
+          const dest = new FileSystem.File(FileSystem.Paths.cache, `${number}.pdf`);
+          if (dest.exists) dest.delete();
+          new FileSystem.File(printed.uri).move(dest);
+          uri = dest.uri;
+        } catch (e) {
+          console.log("[invoice] pdf rename failed", e);
+        }
+        const available = await Sharing.isAvailableAsync();
+        if (available) {
+          await Sharing.shareAsync(uri, {
+            mimeType: "application/pdf",
+            dialogTitle: "Send invoice",
+            UTI: "com.adobe.pdf",
+          });
+        } else {
+          Alert.alert("Not available", "Sharing is not available on this device.");
+          return;
+        }
       }
+      setSent(true);
+      setTimeout(() => setSent(false), 3000);
     } catch (e) {
       console.log("[invoice] send error", e);
       Alert.alert(
@@ -408,9 +475,10 @@ export default function InvoiceScreen() {
                   onBlur={commitFrom}
                   placeholder="Your business name"
                   placeholderTextColor={Colors.inkMuted}
-                  style={styles.input}
+                  style={[styles.input, fromError ? styles.inputError : null]}
                   testID="input-invoice-from"
                 />
+                {fromError ? <Text style={styles.errorText}>{fromError}</Text> : null}
 
                 <Text style={styles.fieldLabel}>PO # (optional)</Text>
                 <TextInput
@@ -527,8 +595,38 @@ export default function InvoiceScreen() {
                 ) : null}
               </View>
 
+              {/* Message — editable per invoice; the PDF and copied text use it */}
+              <View style={styles.card}>
+                <Text style={styles.cardLabel}>MESSAGE</Text>
+                <Text style={styles.fieldLabel}>Payment instructions</Text>
+                <TextInput
+                  value={payText}
+                  onChangeText={setPayDraft}
+                  multiline
+                  maxLength={300}
+                  placeholder="Payment due on receipt. Venmo @…, check made out to…"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.multilineInput}
+                  testID="invoice-pay-instructions"
+                />
+                <Text style={styles.fieldLabel}>Thank-you note</Text>
+                <TextInput
+                  value={message}
+                  onChangeText={setMessageDraft}
+                  multiline
+                  maxLength={300}
+                  placeholder="Thank you for your business!"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.multilineInput}
+                  testID="invoice-thankyou"
+                />
+                <Text style={styles.hint}>
+                  Printed on this invoice. Defaults for future invoices live in Settings.
+                </Text>
+              </View>
+
               <Pressable
-                onPress={() => setStep("review")}
+                onPress={onReview}
                 disabled={lineJobs.length === 0}
                 style={({ pressed }) => [
                   styles.primaryBtn,
@@ -643,6 +741,18 @@ const makeStyles = (Colors: ThemeColors) =>
       backgroundColor: Colors.cream,
     },
     inputError: { borderColor: Colors.danger },
+    multilineInput: {
+      borderWidth: 1,
+      borderColor: Colors.line,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 14,
+      color: Colors.ink,
+      backgroundColor: Colors.cream,
+      minHeight: 64,
+      textAlignVertical: "top",
+    },
     errorText: {
       fontSize: 11,
       fontWeight: "600",
