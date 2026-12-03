@@ -57,7 +57,10 @@ export const [LocationsProvider, useLocations] = createContextHook(() => {
     (updater: (prev: Location[]) => Location[]) => {
       const next = updater(locationsRef.current);
       locationsRef.current = next;
-      writeMutation.mutate(next);
+      // Awaitable (errors are logged, not thrown) so deletes can be awaited.
+      return writeMutation
+        .mutateAsync(next)
+        .catch((e) => console.log("[LocationsProvider] write error", e));
     },
     [writeMutation]
   );

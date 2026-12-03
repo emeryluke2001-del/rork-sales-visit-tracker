@@ -61,7 +61,10 @@ export const [DayNotesProvider, useDayNotes] = createContextHook(() => {
   );
 
   const deleteAllNotes = useCallback(() => {
-    writeMutation.mutate({});
+    // Awaitable (errors are logged, not thrown) so the wipe can await it.
+    return writeMutation
+      .mutateAsync({})
+      .catch((e) => console.log("[DayNotesProvider] delete error", e));
   }, [writeMutation]);
 
   const notesCount = useMemo(

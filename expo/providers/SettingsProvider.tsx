@@ -36,6 +36,17 @@ function sanitize(raw: unknown): AppSettings | null {
 }
 
 /**
+ * Set right after Delete Account & Data: with storage empty, the app must
+ * show onboarding again — leftover data must never re-seed a completed user.
+ * (Only session state; a reload without data has nothing to seed from.)
+ */
+let suppressSeed = false;
+
+export function suppressSettingsSeed(): void {
+  suppressSeed = true;
+}
+
+/**
  * Returns the stored settings, or null when the key is missing (fresh
  * install → show onboarding). Existing production users with data never see
  * onboarding: their first load seeds { sales, complete } and moves on.
@@ -50,6 +61,7 @@ async function loadSettings(): Promise<AppSettings | null> {
         return null;
       }
     }
+    if (suppressSeed) return null;
     const [locRaw, jobsRaw] = await Promise.all([
       AsyncStorage.getItem(LOCATIONS_KEY),
       AsyncStorage.getItem(JOBS_KEY),
@@ -115,5 +127,12 @@ export const [SettingsProvider, useSettings] = createContextHook(() => {
     [writeMutation]
   );
 
-  return { settings, isLoading: query.isLoading, updateSettings };
+  /** Awaitable settings wipe, so Delete Account & Data can await it. */
+  const deleteSettings = useCallback(async () => {
+    settingsRef.current = null;
+    qc.setQueryData(["settings"], null);
+    await AsyncStorage.removeItem(SETTINGS_KEY);
+  }, [qc]);
+
+  return { settings, isLoading: query.isLoading, updateSettings, deleteSettings };
 });

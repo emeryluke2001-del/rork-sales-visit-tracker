@@ -10,6 +10,7 @@ import { useJobs } from "@/providers/JobsProvider";
 import { useDayNotes } from "@/providers/DayNotesProvider";
 import { usePresets } from "@/providers/PresetsProvider";
 import { useInvoices } from "@/providers/InvoicesProvider";
+import { useSettings, suppressSettingsSeed } from "@/providers/SettingsProvider";
 import { todayKey, keyToDisplay } from "@/utils/serviceSchedule";
 
 // Every storage key the app writes — cleared by hand after the deletes so no
@@ -32,6 +33,7 @@ export default function PrivacyPolicyScreen() {
   const { deleteAllNotes } = useDayNotes();
   const { deleteAllPresets } = usePresets();
   const { deleteAllInvoices } = useInvoices();
+  const { deleteSettings } = useSettings();
 
   const confirmDeleteAll = () => {
     Alert.alert(
@@ -43,14 +45,19 @@ export default function PrivacyPolicyScreen() {
           text: "Delete Everything",
           style: "destructive",
           onPress: async () => {
-            deleteAllJobs();
-            deleteAllData();
-            deleteAllNotes();
-            deleteAllPresets();
-            deleteAllInvoices();
-            // Give the async deletes a beat, then wipe every key outright —
-            // including settings, so the app returns to onboarding.
-            await new Promise((r) => setTimeout(r, 50));
+            // From here on, empty storage must mean onboarding: no re-seed.
+            suppressSettingsSeed();
+            // Await every delete so no late write can restore data or
+            // trigger the existing-user seed, then remove settings and
+            // wipe every key outright.
+            await Promise.allSettled([
+              deleteAllJobs(),
+              deleteAllData(),
+              deleteAllNotes(),
+              deleteAllPresets(),
+              deleteAllInvoices(),
+            ]);
+            await deleteSettings();
             try {
               await AsyncStorage.multiRemove(ALL_KEYS);
             } catch (e) {
@@ -68,7 +75,7 @@ export default function PrivacyPolicyScreen() {
             qc.setQueryData(["presets"], []);
             qc.setQueryData(["routeOrder"], []);
             qc.setQueryData(["invoices"], []);
-            router.replace("/");
+            router.replace("/onboarding");
           },
         },
       ]

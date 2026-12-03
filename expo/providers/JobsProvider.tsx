@@ -57,7 +57,10 @@ export const [JobsProvider, useJobs] = createContextHook(() => {
     (updater: (prev: Job[]) => Job[]) => {
       const next = updater(jobsRef.current);
       jobsRef.current = next;
-      writeMutation.mutate(next);
+      // Awaitable (errors are logged, not thrown) so deletes can be awaited.
+      return writeMutation
+        .mutateAsync(next)
+        .catch((e) => console.log("[JobsProvider] write error", e));
     },
     [writeMutation]
   );

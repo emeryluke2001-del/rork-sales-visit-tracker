@@ -68,7 +68,10 @@ export const [PresetsProvider, usePresets] = createContextHook(() => {
     (updater: (prev: Preset[]) => Preset[]) => {
       const next = updater(presetsRef.current);
       presetsRef.current = next;
-      writeMutation.mutate(next);
+      // Awaitable (errors are logged, not thrown) so deletes can be awaited.
+      return writeMutation
+        .mutateAsync(next)
+        .catch((e) => console.log("[PresetsProvider] write error", e));
     },
     [writeMutation]
   );

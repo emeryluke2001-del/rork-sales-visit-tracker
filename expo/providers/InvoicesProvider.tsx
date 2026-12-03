@@ -70,7 +70,10 @@ export const [InvoicesProvider, useInvoices] = createContextHook(() => {
     (updater: (prev: InvoiceRecord[]) => InvoiceRecord[]) => {
       const next = updater(invoicesRef.current);
       invoicesRef.current = next;
-      writeMutation.mutate(next);
+      // Awaitable (errors are logged, not thrown) so deletes can be awaited.
+      return writeMutation
+        .mutateAsync(next)
+        .catch((e) => console.log("[InvoicesProvider] write error", e));
     },
     [writeMutation]
   );
