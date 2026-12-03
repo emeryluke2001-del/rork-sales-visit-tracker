@@ -1,5 +1,23 @@
 import { Location } from "@/types/location";
 import { Job, STAGE_META } from "@/types/job";
+import { keyToDisplay } from "@/utils/serviceSchedule";
+
+/** Local YYYY-MM-DD key from a Date (never UTC — matches keyToDisplay). */
+function dateToKeyLocal(d: Date): string {
+  return (
+    `${d.getFullYear()}-` +
+    `${String(d.getMonth() + 1).padStart(2, "0")}-` +
+    `${String(d.getDate()).padStart(2, "0")}`
+  );
+}
+
+function accountColumn(
+  j: Job,
+  accountNameById: Record<string, string>
+): string {
+  if (j.accountId) return accountNameById[j.accountId] ?? "";
+  return j.unlinkedName ? `Unlinked · ${j.unlinkedName}` : "";
+}
 
 function esc(v: string | number | undefined | null): string {
   if (v === undefined || v === null) return "";
@@ -38,11 +56,11 @@ export function locationsToCSV(locations: Location[]): string {
       esc(l.isAccount ? "Yes" : "No"),
       esc(l.tags.join("; ")),
       esc(l.notes),
-      esc(l.lastVisited ?? ""),
+      esc(l.lastVisited ? keyToDisplay(dateToKeyLocal(new Date(l.lastVisited))) : ""),
       esc(l.visits.length),
       esc(l.latitude ?? ""),
       esc(l.longitude ?? ""),
-      esc(l.createdAt),
+      esc(l.createdAt ? keyToDisplay(dateToKeyLocal(new Date(l.createdAt))) : ""),
     ].join(",")
   );
   return [headers.join(","), ...rows].join("\n");
@@ -60,11 +78,11 @@ export function billingJobsToCSV(jobs: Job[], accountNameById: Record<string, st
   ];
   const rows = jobs.map((j) =>
     [
-      esc(j.accountId ? accountNameById[j.accountId] ?? "" : ""),
+      esc(accountColumn(j, accountNameById)),
       esc(j.title),
       esc(j.amount.toFixed(2)),
       esc(STAGE_META[j.stage].label),
-      esc(j.completedDate ?? ""),
+      esc(j.completedDate ? keyToDisplay(j.completedDate) : ""),
       esc(j.notes),
       esc(j.loggedBy ?? ""),
     ].join(",")
@@ -87,14 +105,14 @@ export function jobsToCSV(jobs: Job[], accountNameById: Record<string, string>):
   const rows = jobs.map((j) =>
     [
       esc(j.title),
-      esc(j.accountId ? accountNameById[j.accountId] ?? "" : ""),
+      esc(accountColumn(j, accountNameById)),
       esc(j.description),
       esc(j.amount.toFixed(2)),
       esc(STAGE_META[j.stage].label),
-      esc(j.scheduledDate ?? ""),
-      esc(j.completedDate ?? ""),
+      esc(j.scheduledDate ? keyToDisplay(j.scheduledDate) : ""),
+      esc(j.completedDate ? keyToDisplay(j.completedDate) : ""),
       esc(j.notes),
-      esc(j.createdAt),
+      esc(keyToDisplay(dateToKeyLocal(new Date(j.createdAt)))),
     ].join(",")
   );
   return [headers.join(","), ...rows].join("\n");

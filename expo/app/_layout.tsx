@@ -11,6 +11,7 @@ import { LocationsProvider } from "@/providers/LocationsProvider";
 import { JobsProvider } from "@/providers/JobsProvider";
 import { DayNotesProvider } from "@/providers/DayNotesProvider";
 import { RouteOrderProvider } from "@/providers/RouteOrderProvider";
+import { InvoicesProvider } from "@/providers/InvoicesProvider";
 import Colors from "@/constants/colors";
 
 SplashScreen.preventAutoHideAsync();
@@ -116,8 +117,10 @@ export default function RootLayout() {
                 <JobsProvider>
                   <DayNotesProvider>
                   <RouteOrderProvider>
+                  <InvoicesProvider>
                     <StatusBar style="dark" />
                     <RootLayoutNav />
+                  </InvoicesProvider>
                   </RouteOrderProvider>
                   </DayNotesProvider>
                 </JobsProvider>

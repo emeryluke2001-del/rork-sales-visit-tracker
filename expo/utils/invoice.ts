@@ -1,5 +1,5 @@
 import { formatMoney, Job } from "@/types/job";
-import { keyToShortLabel } from "@/utils/serviceSchedule";
+import { keyToDisplay } from "@/utils/serviceSchedule";
 
 export interface InvoiceAccount {
   businessName: string;
@@ -21,11 +21,15 @@ export interface InvoiceMeta {
 export const DEFAULT_THANK_YOU = "Thank you for your business!";
 export const DEFAULT_PAY_INSTRUCTIONS = "Payment due on receipt.";
 
-/** Invoice number from the local month, e.g. INV-202612-A4F9. */
-export function invoiceNumber(accountId: string, issueDateKey: string): string {
-  const [y, m] = issueDateKey.split("-");
-  const suffix = accountId.slice(-4).toUpperCase();
-  return `INV-${y}${m}-${suffix}`;
+/** Next sequential invoice number from the settings counter, e.g. INV-0001. */
+export function sequentialInvoiceNumber(counter: number): string {
+  return `INV-${String(Math.max(0, counter) + 1).padStart(4, "0")}`;
+}
+
+/** Numeric part of an invoice number, e.g. INV-0007 → 7. */
+export function invoiceSequence(number: string): number {
+  const m = number.match(/(\d+)\s*$/);
+  return m ? parseInt(m[1], 10) : 0;
 }
 
 /** Unpaid work for an invoice: completed jobs only (paid ones are settled). */
@@ -50,7 +54,7 @@ export function buildInvoiceText(
 ): string {
   const lines: string[] = [];
   lines.push(`INVOICE ${meta.number}`);
-  lines.push(`Date: ${keyToShortLabel(meta.issueDateKey)}`);
+  lines.push(`Date: ${keyToDisplay(meta.issueDateKey)}`);
   if (meta.fromName) lines.push(`From: ${meta.fromName}`);
   if (meta.poNumber) lines.push(`PO: ${meta.poNumber}`);
   lines.push("");
@@ -59,10 +63,11 @@ export function buildInvoiceText(
   if (account.contactName) lines.push(account.contactName);
   if (account.address) lines.push(account.address);
   if (account.contactPhone) lines.push(account.contactPhone);
+  if (account.contactEmail) lines.push(account.contactEmail);
   lines.push("");
   lines.push("Services (unpaid):");
   for (const j of unpaidJobs(jobs)) {
-    const date = j.completedDate ? ` — ${keyToShortLabel(j.completedDate)}` : "";
+    const date = j.completedDate ? ` — ${keyToDisplay(j.completedDate)}` : "";
     lines.push(`  ${j.title}${date} — ${formatMoney(j.amount)}`);
   }
   lines.push("");
@@ -92,7 +97,7 @@ export function buildInvoiceHtml(
   const rows = unpaidJobs(jobs)
     .map((j) => {
       const date = j.completedDate
-        ? `<span class="date">${esc(keyToShortLabel(j.completedDate))}</span>`
+        ? `<span class="date">${esc(keyToDisplay(j.completedDate))}</span>`
         : "";
       return `<tr><td class="line-title">${esc(j.title)}${date}</td><td class="amt">${esc(
         formatMoney(j.amount)
@@ -186,7 +191,7 @@ export function buildInvoiceHtml(
       <div class="head-right">
         <div class="head-row">
           <span class="head-label">Issue date</span>
-          <span class="head-value">${esc(keyToShortLabel(meta.issueDateKey))}</span>
+          <span class="head-value">${esc(keyToDisplay(meta.issueDateKey))}</span>
         </div>
         ${fromBlock}
         ${poBlock}
@@ -214,7 +219,7 @@ export function buildInvoiceHtml(
       </div>
     </div>
   </div>
-  <div class="footer">${esc(account.businessName)} · ${esc(meta.number)}</div>
+  <div class="footer">${esc(meta.fromName || account.businessName)} · ${esc(meta.number)}</div>
 </body>
 </html>`;
 }

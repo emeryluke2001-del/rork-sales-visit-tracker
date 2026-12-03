@@ -10,4 +10,6 @@ export interface AppSettings {
   invoiceThankYou?: string;
   /** Invoice template: how the customer should pay. Empty = app default. */
   invoicePayInstructions?: string;
+  /** Highest sequential invoice number used, e.g. 4 after INV-0004. */
+  invoiceCounter?: number;
 }

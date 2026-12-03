@@ -28,6 +28,10 @@ function sanitize(raw: unknown): AppSettings | null {
     invoiceThankYou: typeof r.invoiceThankYou === "string" ? r.invoiceThankYou : "",
     invoicePayInstructions:
       typeof r.invoicePayInstructions === "string" ? r.invoicePayInstructions : "",
+    invoiceCounter:
+      typeof r.invoiceCounter === "number" && r.invoiceCounter > 0 && Number.isFinite(r.invoiceCounter)
+        ? Math.floor(r.invoiceCounter)
+        : 0,
   };
 }
 

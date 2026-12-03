@@ -34,10 +34,51 @@ export function addDaysKey(key: string, days: number): string | null {
   return dateToKey(d);
 }
 
-export function keyToShortLabel(key: string): string {
+/** MM/DD/YYYY display for a local YYYY-MM-DD key (returns the input when unparseable). */
+export function keyToDisplay(key: string): string {
   const d = parseKey(key);
   if (!d) return key;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    `${String(d.getMonth() + 1).padStart(2, "0")}/` +
+    `${String(d.getDate()).padStart(2, "0")}/` +
+    `${d.getFullYear()}`
+  );
+}
+
+/** File-safe stamp (MM-DD-YYYY) for CSV/PDF filenames. */
+export function keyToFileDate(key: string): string {
+  return keyToDisplay(key).replace(/\//g, "-");
+}
+
+/**
+ * Parses typed MM/DD/YYYY text (any non-digit separators) into a local key.
+ * Rejects impossible dates (13/40/2026, 02/30/2026) instead of rolling over.
+ */
+export function parseDisplay(text: string): string | null {
+  const m = text.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (!m) return null;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  const year = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1) return null;
+  const d = new Date(year, month - 1, day);
+  if (
+    d.getFullYear() !== year ||
+    d.getMonth() !== month - 1 ||
+    d.getDate() !== day
+  ) {
+    return null;
+  }
+  return dateToKey(d);
+}
+
+/** Auto-formats keystrokes into MM/DD/YYYY while typing (12152026 → 12/15/2026). */
+export function formatDateInputDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  let out = digits.slice(0, 2);
+  if (digits.length > 2) out += "/" + digits.slice(2, 4);
+  if (digits.length > 4) out += "/" + digits.slice(4, 8);
+  return out;
 }
 
 export function intervalDaysFor(loc: Location): number | null {

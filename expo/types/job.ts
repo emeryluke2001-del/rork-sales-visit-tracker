@@ -31,8 +31,10 @@ export interface Job {
   loggedBy?: string;
   /** Local day the job went out on an invoice. */
   invoicedAt?: string;
-  /** Invoice number it was billed on, e.g. INV-202612-a1b2. */
+  /** Invoice number it was billed on, e.g. INV-0001. */
   invoiceNumber?: string;
+  /** Shown when its account was deleted and the job was kept unlinked. */
+  unlinkedName?: string;
   createdAt: string;
   updatedAt: string;
 }
