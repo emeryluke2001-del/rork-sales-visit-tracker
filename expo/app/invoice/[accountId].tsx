@@ -57,7 +57,7 @@ export default function InvoiceScreen() {
   const { accountId } = useLocalSearchParams<{ accountId: string }>();
   const location = useLocationById(accountId);
   const { jobsByAccount, updateJob, addJob, isLoading: jobsLoading } = useJobs();
-  const { settings, updateSettings } = useSettings();
+  const { settings, updateSettings, isLoading: settingsLoading } = useSettings();
   const { invoices, upsertInvoice, isLoading: invoicesLoading } = useInvoices();
 
   const [step, setStep] = useState<Step>("edit");
@@ -124,12 +124,14 @@ export default function InvoiceScreen() {
   const initializedRef = useRef(false);
   useEffect(() => {
     if (initializedRef.current) return;
-    if (invoicesLoading || jobsLoading) return;
+    if (invoicesLoading || jobsLoading || settingsLoading) return;
     initializedRef.current = true;
+    // From is prefilled visibly: what the user types (including empty) stays
+    // until they fix it — nothing silently refills it.
+    setFromOverride(match ? match.fromName ?? prefillFrom : prefillFrom);
     if (match) {
       setNumberOverride(match.number);
       setDateOverride(match.issueDateKey);
-      setFromOverride(match.fromName ?? null);
       setPoDraft(match.poNumber ?? "");
       const unpaidIds = new Set(unpaid.map((j) => j.id));
       const stillUnpaid = (match.excludedJobIds ?? []).filter((id) => unpaidIds.has(id));
@@ -138,7 +140,7 @@ export default function InvoiceScreen() {
       setPayDraft(match.payInstructions ?? settings?.invoicePayInstructions ?? "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match, invoicesLoading, jobsLoading]);
+  }, [match, invoicesLoading, jobsLoading, settingsLoading]);
 
   const meta: InvoiceMeta = useMemo(
     () => ({
@@ -189,10 +191,6 @@ export default function InvoiceScreen() {
     }
   };
 
-  const commitFrom = () => {
-    if ((fromOverride ?? "").trim() === "") setFromOverride(null);
-  };
-
   const commitNumber = () => {
     if (number.trim() === "") setNumberOverride(null);
   };
@@ -208,12 +206,22 @@ export default function InvoiceScreen() {
   const commitAmount = (id: string, current: number) => {
     const draft = amountDrafts[id];
     if (draft === undefined) return;
+    if (draft.trim() === "") {
+      // A blank amount is an error, never a silent reset to the stored price.
+      setAmountErrors((prev) => ({ ...prev, [id]: "Enter an amount" }));
+      return;
+    }
     const val = parseMoneyInput(draft);
     if (val === null) {
       setAmountErrors((prev) => ({ ...prev, [id]: "Dollars only, e.g. 42.50" }));
       return;
     }
-    setAmountDrafts((prev) => ({ ...prev, [id]: "" }));
+    // Drop the draft so the field shows the stored (updated) amount again.
+    setAmountDrafts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     setAmountErrors((prev) => ({ ...prev, [id]: undefined }));
     if (val !== current) updateJob(id, { amount: val });
   };
@@ -239,9 +247,14 @@ export default function InvoiceScreen() {
     const errs: Record<string, string | undefined> = {};
     for (const j of lineJobs) {
       const d = amountDrafts[j.id];
-      // An empty draft means the stored amount is used (and shown).
-      if (d === undefined || d.trim() === "") {
+      if (d === undefined) {
         errs[j.id] = undefined;
+        continue;
+      }
+      if (d.trim() === "") {
+        // Blank is blocked the same as an invalid number — no silent reset.
+        errs[j.id] = "Enter an amount";
+        ok = false;
         continue;
       }
       if (parseMoneyInput(d) === null) {
@@ -471,8 +484,6 @@ export default function InvoiceScreen() {
                 <TextInput
                   value={fromOverride ?? prefillFrom}
                   onChangeText={setFromOverride}
-                  onEndEditing={commitFrom}
-                  onBlur={commitFrom}
                   placeholder="Your business name"
                   placeholderTextColor={Colors.inkMuted}
                   style={[styles.input, fromError ? styles.inputError : null]}
@@ -530,7 +541,7 @@ export default function InvoiceScreen() {
                       </View>
                       <View>
                         <TextInput
-                          value={amountDrafts[j.id] || String(j.amount)}
+                          value={amountDrafts[j.id] ?? String(j.amount)}
                           onChangeText={(t) => setAmountDrafts((prev) => ({ ...prev, [j.id]: t }))}
                           onEndEditing={() => commitAmount(j.id, j.amount)}
                           onBlur={() => commitAmount(j.id, j.amount)}

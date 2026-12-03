@@ -48,10 +48,10 @@ function PresetRow({
   const [price, setPrice] = useState<string>(String(defaultPrice));
 
   const commitName = () => {
-    if (nameDraft === null) return;
-    const t = nameDraft.trim();
+    // Also catches rows added and left untouched with a blank name.
+    const t = (nameDraft ?? name).trim();
     if (t === "") {
-      // Blank names are not saved: keep the draft and say why.
+      // Blank or spaces-only names are never kept: show why, keep the draft.
       setNameError("Service name can't be empty");
       return;
     }
@@ -270,7 +270,9 @@ export default function SettingsScreen() {
                   ))}
                   <Pressable
                     onPress={() =>
-                      addPreset({ name: "New service", defaultPrice: 0 })
+                      // Starts blank (shown as the placeholder): an unnamed
+                      // row is an error on blur and is dropped on reload.
+                      addPreset({ name: "", defaultPrice: 0 })
                     }
                     style={styles.addRow}
                     testID="add-preset"

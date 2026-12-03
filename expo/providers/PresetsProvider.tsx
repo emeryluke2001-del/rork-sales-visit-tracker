@@ -17,7 +17,16 @@ async function loadPresets(): Promise<Preset[]> {
     const raw = await AsyncStorage.getItem(PRESETS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Preset[];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Rows left unnamed — or the old "New service" placeholder — are never
+    // resurrected: a service without a real name is not kept.
+    return parsed.filter(
+      (p) =>
+        p &&
+        typeof p.name === "string" &&
+        p.name.trim() !== "" &&
+        !(p.name === "New service" && p.defaultPrice === 0)
+    );
   } catch (e) {
     console.log("[PresetsProvider] load error", e);
     return [];

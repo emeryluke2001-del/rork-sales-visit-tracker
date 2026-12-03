@@ -56,7 +56,18 @@ export default function PrivacyPolicyScreen() {
             } catch (e) {
               console.log("[privacy] key wipe error", e);
             }
+            // Reset every in-memory cache, then make the routing decision
+            // deterministic: with settings explicitly null, Index sends the
+            // app straight to the onboarding/welcome screen — never a stale,
+            // emptied workspace.
             qc.clear();
+            qc.setQueryData(["settings"], null);
+            qc.setQueryData(["locations"], []);
+            qc.setQueryData(["jobs"], []);
+            qc.setQueryData(["daynotes"], []);
+            qc.setQueryData(["presets"], []);
+            qc.setQueryData(["routeOrder"], []);
+            qc.setQueryData(["invoices"], []);
             router.replace("/");
           },
         },
