@@ -233,7 +233,7 @@ export default function LogServiceScreen() {
 
               {/* Price overrides */}
               <Text style={[styles.sectionText, { marginTop: 20 }]}>
-                Prices for this account (blank = default)
+                Default prices for this account (blank = the service's default)
               </Text>
               {sorted.map((p) => (
                 <View key={p.id} style={styles.priceRow}>
