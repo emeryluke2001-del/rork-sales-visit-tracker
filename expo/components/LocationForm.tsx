@@ -50,11 +50,16 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
   );
   const [firstVisitNote, setFirstVisitNote] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const valid = businessName.trim().length > 0;
 
   const handleSubmit = () => {
-    if (!valid || submitting) return;
+    if (submitting) return;
+    if (!valid) {
+      setNameError("Name is required");
+      return;
+    }
     setSubmitting(true);
     const n = parseInt(nDaysText.replace(/[^0-9]/g, ""), 10);
     onSubmit({
@@ -101,12 +106,16 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
         <Field label="Business or customer name" required>
           <TextInput
             value={businessName}
-            onChangeText={setBusinessName}
+            onChangeText={(t) => {
+              setBusinessName(t);
+              if (nameError) setNameError(null);
+            }}
             placeholder="Acme Coffee Roasters — or Jane Smith"
             placeholderTextColor={Colors.inkMuted}
-            style={styles.input}
+            style={[styles.input, nameError ? styles.inputError : null]}
             testID="input-businessName"
           />
+          {nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
         </Field>
 
         <Field label="Address">
@@ -294,10 +303,10 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
 
         <Pressable
           onPress={handleSubmit}
-          disabled={!valid || submitting}
+          disabled={submitting}
           style={({ pressed }) => [
             styles.submit,
-            (!valid || submitting) && { opacity: 0.4 },
+            submitting && { opacity: 0.4 },
             pressed && { opacity: 0.9 },
           ]}
           testID="submit-location"
@@ -346,6 +355,13 @@ const makeStyles = (Colors: ThemeColors) =>
     letterSpacing: 0.3,
   },
   fieldHint: { fontSize: 11, color: Colors.inkMuted, marginTop: -4, marginBottom: 6 },
+  inputError: { borderColor: Colors.danger },
+  errorText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: Colors.danger,
+    marginTop: 4,
+  },
   input: {
     backgroundColor: Colors.paper,
     borderWidth: 1,

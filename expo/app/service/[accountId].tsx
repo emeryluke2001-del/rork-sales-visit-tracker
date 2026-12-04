@@ -117,13 +117,26 @@ export default function LogServiceScreen() {
       setSelected((prev) => ({ ...prev, [p.id]: !prev[p.id] }));
       return;
     }
+    // An invalid draft (bad format or over the max) must never look saved:
+    // drop it back to the stored price and don't log.
+    const draft = priceText[p.id];
+    if (draft !== undefined && draft.trim() !== "" && parseMoneyInput(draft.trim()) === null) {
+      setPriceText((prev) => {
+        const next = { ...prev };
+        delete next[p.id];
+        return next;
+      });
+      showSnack([], `Enter a valid amount for ${p.name}, e.g. 42.50`);
+      return;
+    }
     if (!hasPrice(p)) {
       showSnack([], `Set a price for ${p.name} first`);
       return;
     }
     // Tapping a chip doesn't blur the price field (the keyboard stays up),
-    // so commit any pending draft here or the override never saves.
-    if (priceText[p.id] !== undefined) commitPrice(p, priceText[p.id]);
+    // so commit any pending draft here or the override never saves. The
+    // job is made after the commit so it always logs the new price.
+    if (draft !== undefined) commitPrice(p, draft);
     const job = makeJob(p);
     showSnack([job.id], `Logged ${p.name} · ${formatMoney(job.amount)}`);
   };
@@ -157,6 +170,18 @@ export default function LogServiceScreen() {
 
   const saveBatch = () => {
     if (selectedPresets.length === 0) return;
+    for (const p of selectedPresets) {
+      const draft = priceText[p.id];
+      if (draft !== undefined && draft.trim() !== "" && parseMoneyInput(draft.trim()) === null) {
+        setPriceText((prev) => {
+          const next = { ...prev };
+          delete next[p.id];
+          return next;
+        });
+        showSnack([], `Enter a valid amount for ${p.name}, e.g. 42.50`);
+        return;
+      }
+    }
     if (selectedPresets.some((p) => !hasPrice(p))) {
       showSnack([], "Set prices for all selected services first");
       return;

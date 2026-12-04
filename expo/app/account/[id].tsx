@@ -47,8 +47,17 @@ export default function AccountDetailScreen() {
     [location, jobs]
   );
 
-  /** Small date for a job row: completed day, else the local day it was created. */
+  /** Small date for a job row: the day that matters for its stage — the
+   *  scheduled day while work is open, the completed day once done/paid,
+   *  else the local day it was created. */
   const jobDateLabel = (j: Job): string => {
+    if (
+      j.stage !== "completed" &&
+      j.stage !== "paid" &&
+      j.scheduledDate
+    ) {
+      return keyToDisplay(j.scheduledDate);
+    }
     if (j.completedDate) return keyToDisplay(j.completedDate);
     const created = new Date(j.createdAt);
     if (isNaN(created.getTime())) return "—";

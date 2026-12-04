@@ -1,3 +1,22 @@
+/** Highest amount the money input accepts. */
+export const MONEY_MAX = 9999999.99;
+const MONEY_MAX_LABEL = "9,999,999.99";
+
+/**
+ * Human message for a non-blank amount that doesn't parse, or null when it's
+ * valid. Over-limit values get a clear limit; malformed values get the
+ * format example.
+ */
+export function moneyInputError(text: string): string | null {
+  const t = text.trim().replace(/^\$/, "");
+  if (t === "") return null;
+  if (/^\d{8,}(\.\d{0,2})?$/.test(t)) {
+    return `Enter an amount up to ${MONEY_MAX_LABEL}`;
+  }
+  if (parseMoneyInput(text) === null) return "Dollars only, e.g. 42.50";
+  return null;
+}
+
 /**
  * Shared money-input validation. Accepts plain digits with at most one
  * decimal point and up to two decimals (an optional leading $ is allowed).

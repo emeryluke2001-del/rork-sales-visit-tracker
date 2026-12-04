@@ -21,7 +21,7 @@ import {
   parseDisplay,
   formatDateInputDigits,
 } from "@/utils/serviceSchedule";
-import { parseMoneyInput } from "@/utils/money";
+import { parseMoneyInput, moneyInputError } from "@/utils/money";
 
 export type JobFormValue = Omit<Job, "id" | "createdAt" | "updatedAt">;
 
@@ -55,12 +55,17 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const [notes, setNotes] = useState<string>(initial?.notes ?? "");
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
 
   const account = accounts.find((a) => a.id === accountId);
   const valid = title.trim().length > 0;
 
   const submit = () => {
-    if (!valid || submitting) return;
+    if (submitting) return;
+    if (!valid) {
+      setTitleError("Job title is required");
+      return;
+    }
     let bad = false;
     const errs: { scheduled?: string; completed?: string } = {};
     const sText = scheduledDisplay.trim();
@@ -78,7 +83,7 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
     const amtText = amountText.trim();
     const amount = amtText === "" ? 0 : parseMoneyInput(amtText);
     if (amount === null) {
-      setAmountError("Dollars only, e.g. 42.50");
+      setAmountError(moneyInputError(amtText) ?? "Dollars only, e.g. 42.50");
       bad = true;
     }
     setDateErrors(errs);
@@ -135,12 +140,16 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
           </Text>
           <TextInput
             value={title}
-            onChangeText={setTitle}
+            onChangeText={(t) => {
+              setTitle(t);
+              if (titleError) setTitleError(null);
+            }}
             placeholder="Replace signage, service call, delivery..."
             placeholderTextColor={Colors.inkMuted}
-            style={styles.input}
+            style={[styles.input, titleError ? styles.inputError : null]}
             testID="input-job-title"
           />
+          {titleError ? <Text style={styles.errorText}>{titleError}</Text> : null}
         </View>
 
         <View style={styles.field}>
@@ -258,10 +267,10 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
 
         <Pressable
           onPress={submit}
-          disabled={!valid || submitting}
+          disabled={submitting}
           style={({ pressed }) => [
             styles.submit,
-            (!valid || submitting) && { opacity: 0.4 },
+            submitting && { opacity: 0.4 },
             pressed && { opacity: 0.9 },
           ]}
           testID="submit-job"

@@ -39,7 +39,7 @@ import {
   parseDisplay,
   formatDateInputDigits,
 } from "@/utils/serviceSchedule";
-import { parseMoneyInput } from "@/utils/money";
+import { parseMoneyInput, moneyInputError } from "@/utils/money";
 import {
   buildInvoiceHtml,
   buildInvoiceText,
@@ -213,7 +213,10 @@ export default function InvoiceScreen() {
     }
     const val = parseMoneyInput(draft);
     if (val === null) {
-      setAmountErrors((prev) => ({ ...prev, [id]: "Dollars only, e.g. 42.50" }));
+      setAmountErrors((prev) => ({
+        ...prev,
+        [id]: moneyInputError(draft) ?? "Dollars only, e.g. 42.50",
+      }));
       return;
     }
     // Drop the draft so the field shows the stored (updated) amount again.
@@ -258,7 +261,7 @@ export default function InvoiceScreen() {
         continue;
       }
       if (parseMoneyInput(d) === null) {
-        errs[j.id] = "Dollars only, e.g. 42.50";
+        errs[j.id] = moneyInputError(d) ?? "Dollars only, e.g. 42.50";
         ok = false;
       } else {
         errs[j.id] = undefined;
