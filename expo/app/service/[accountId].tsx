@@ -53,10 +53,14 @@ export default function LogServiceScreen() {
 
   const sorted = useMemo(() => presets.slice().sort((a, b) => a.sortOrder - b.sortOrder), [presets]);
   const selectedPresets = sorted.filter((p) => selected[p.id]);
-  const selectedTotal = selectedPresets.reduce(
-    (a, p) => a + (location?.presetPriceOverrides?.[p.id] ?? p.defaultPrice),
-    0
-  );
+  const selectedTotal = selectedPresets.reduce((a, p) => {
+    const draft = priceText[p.id];
+    if (draft !== undefined && draft.trim() !== "") {
+      const v = parseMoneyInput(draft.trim());
+      if (v !== null) return a + v;
+    }
+    return a + (location?.presetPriceOverrides?.[p.id] ?? p.defaultPrice);
+  }, 0);
 
   if (!location || !location.isAccount) {
     return (
@@ -66,8 +70,16 @@ export default function LogServiceScreen() {
     );
   }
 
-  const priceFor = (p: Preset): number =>
-    location.presetPriceOverrides?.[p.id] ?? p.defaultPrice;
+  // A typed price that parses wins immediately, so chips, the batch total and
+  // logged jobs all use it even before the store update re-renders.
+  const priceFor = (p: Preset): number => {
+    const draft = priceText[p.id];
+    if (draft !== undefined && draft.trim() !== "") {
+      const v = parseMoneyInput(draft.trim());
+      if (v !== null) return v;
+    }
+    return location.presetPriceOverrides?.[p.id] ?? p.defaultPrice;
+  };
 
   const showSnack = (ids: string[], text: string) => {
     if (snackTimer.current) clearTimeout(snackTimer.current);
@@ -95,6 +107,9 @@ export default function LogServiceScreen() {
       setSelected((prev) => ({ ...prev, [p.id]: !prev[p.id] }));
       return;
     }
+    // Tapping a chip doesn't blur the price field (the keyboard stays up),
+    // so commit any pending draft here or the override never saves.
+    if (priceText[p.id] !== undefined) commitPrice(p, priceText[p.id]);
     const job = makeJob(p);
     showSnack([job.id], `Logged ${p.name} · ${formatMoney(job.amount)}`);
   };
@@ -129,7 +144,10 @@ export default function LogServiceScreen() {
 
   const saveBatch = () => {
     if (selectedPresets.length === 0) return;
-    const created = selectedPresets.map(makeJob);
+    const created = selectedPresets.map((p) => {
+      if (priceText[p.id] !== undefined) commitPrice(p, priceText[p.id]);
+      return makeJob(p);
+    });
     const total = created.reduce((a, j) => a + j.amount, 0);
     setSelected({});
     showSnack(
@@ -236,6 +254,10 @@ export default function LogServiceScreen() {
                   />
                 </View>
               ))}
+              <Text style={styles.hint}>
+                Saved for this account: leave a price in here and every time you log that service
+                for this account it uses it. Clear a price to go back to the service's default.
+              </Text>
             </>
           )}
         </ScrollView>
