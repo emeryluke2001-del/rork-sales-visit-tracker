@@ -73,6 +73,13 @@ export default function JobsScreen() {
 
   const pickStage = (job: Job, s: JobStage) => {
     const patch: Partial<Job> = { stage: s };
+    if (s === "paid") {
+      // Stamp the day it was paid; keep an existing paid date.
+      if (!job.paidDate) patch.paidDate = todayKey();
+    } else if (job.stage === "paid") {
+      // Leaving Paid clears the paid date.
+      patch.paidDate = undefined;
+    }
     if ((s === "completed" || s === "paid") && !job.completedDate) {
       patch.completedDate = todayKey();
     }

@@ -26,6 +26,8 @@ export interface Job {
   stage: JobStage;
   scheduledDate?: string;
   completedDate?: string;
+  /** Local YYYY-MM-DD key the job was marked paid (empty for old paid jobs). */
+  paidDate?: string;
   notes: string;
   presetId?: string;
   loggedBy?: string;

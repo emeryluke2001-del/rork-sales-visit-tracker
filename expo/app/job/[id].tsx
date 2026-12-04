@@ -38,6 +38,13 @@ export default function JobDetailScreen() {
 
   const setStage = (s: (typeof STAGE_ORDER)[number]) => {
     const patch: Partial<typeof job> = { stage: s };
+    if (s === "paid") {
+      // Stamp the day it was paid; keep an existing paid date.
+      if (!job.paidDate) patch.paidDate = todayKey();
+    } else if (job.stage === "paid") {
+      // Leaving Paid clears the paid date.
+      patch.paidDate = undefined;
+    }
     if ((s === "completed" || s === "paid") && !job.completedDate) {
       patch.completedDate = todayKey();
     }
@@ -126,6 +133,12 @@ export default function JobDetailScreen() {
             <Calendar size={15} color={Colors.inkSoft} />
             <Text style={styles.rowText}>Completed: {fmtDate(job.completedDate)}</Text>
           </View>
+          {job.paidDate ? (
+            <View style={styles.row}>
+              <Calendar size={15} color={Colors.inkSoft} />
+              <Text style={styles.rowText}>Paid {fmtDate(job.paidDate)}</Text>
+            </View>
+          ) : null}
           {job.invoicedAt || job.invoiceNumber ? (
             <View style={styles.row}>
               <ReceiptText size={15} color={Colors.inkSoft} />

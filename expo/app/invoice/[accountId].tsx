@@ -404,14 +404,17 @@ export default function InvoiceScreen() {
           style: "default",
           onPress: () => {
             lineJobs.forEach((j) => {
+              // Stamp the day it was paid; keep an existing paid date.
+              const paidDate = j.paidDate ?? todayKey();
               if (!j.invoiceNumber || j.invoiceNumber === number) {
                 updateJob(j.id, {
                   stage: "paid",
+                  paidDate,
                   invoiceNumber: number,
                   invoicedAt: j.invoicedAt ?? issueDateKey,
                 });
               } else {
-                updateJob(j.id, { stage: "paid" });
+                updateJob(j.id, { stage: "paid", paidDate });
               }
             });
             setMarked(true);

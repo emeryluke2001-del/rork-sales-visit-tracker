@@ -73,6 +73,7 @@ export function billingJobsToCSV(jobs: Job[], accountNameById: Record<string, st
     "Amount",
     "Stage",
     "Completed Date",
+    "Paid Date",
     "Notes",
     "Logged By",
   ];
@@ -83,6 +84,7 @@ export function billingJobsToCSV(jobs: Job[], accountNameById: Record<string, st
       esc(j.amount.toFixed(2)),
       esc(STAGE_META[j.stage].label),
       esc(j.completedDate ? keyToDisplay(j.completedDate) : ""),
+      esc(j.paidDate ? keyToDisplay(j.paidDate) : ""),
       esc(j.notes),
       esc(j.loggedBy ?? ""),
     ].join(",")
@@ -99,6 +101,7 @@ export function jobsToCSV(jobs: Job[], accountNameById: Record<string, string>):
     "Stage",
     "Scheduled Date",
     "Completed Date",
+    "Paid Date",
     "Notes",
     "Created",
   ];
@@ -111,6 +114,7 @@ export function jobsToCSV(jobs: Job[], accountNameById: Record<string, string>):
       esc(STAGE_META[j.stage].label),
       esc(j.scheduledDate ? keyToDisplay(j.scheduledDate) : ""),
       esc(j.completedDate ? keyToDisplay(j.completedDate) : ""),
+      esc(j.paidDate ? keyToDisplay(j.paidDate) : ""),
       esc(j.notes),
       esc(keyToDisplay(dateToKeyLocal(new Date(j.createdAt)))),
     ].join(",")

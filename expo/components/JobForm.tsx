@@ -50,7 +50,14 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const [completedDisplay, setCompletedDisplay] = useState<string>(
     initial?.completedDate ? keyToDisplay(initial.completedDate) : ""
   );
-  const [dateErrors, setDateErrors] = useState<{ scheduled?: string; completed?: string }>({});
+  const [paidDisplay, setPaidDisplay] = useState<string>(
+    initial?.paidDate ? keyToDisplay(initial.paidDate) : ""
+  );
+  const [dateErrors, setDateErrors] = useState<{
+    scheduled?: string;
+    completed?: string;
+    paid?: string;
+  }>({});
   const [amountError, setAmountError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string>(initial?.notes ?? "");
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
@@ -67,17 +74,24 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
       return;
     }
     let bad = false;
-    const errs: { scheduled?: string; completed?: string } = {};
+    const errs: { scheduled?: string; completed?: string; paid?: string } = {};
     const sText = scheduledDisplay.trim();
     const cText = completedDisplay.trim();
     const scheduledKey = sText ? parseDisplay(sText) : "";
     const completedKey = cText ? parseDisplay(cText) : "";
+    // Paid date only applies while the job is Paid; blank means today.
+    const pText = stage === "paid" ? paidDisplay.trim() : "";
+    const paidKey = pText ? parseDisplay(pText) ?? "" : "";
     if (sText && !scheduledKey) {
       errs.scheduled = "Enter a valid date as MM/DD/YYYY";
       bad = true;
     }
     if (cText && !completedKey) {
       errs.completed = "Enter a valid date as MM/DD/YYYY";
+      bad = true;
+    }
+    if (pText && !paidKey) {
+      errs.paid = "Enter a valid date as MM/DD/YYYY";
       bad = true;
     }
     const amtText = amountText.trim();
@@ -97,6 +111,8 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
       stage,
       scheduledDate: scheduledKey || undefined,
       completedDate: completedKey || undefined,
+      // Only Paid jobs keep a paid date; blank stamps today when going Paid.
+      paidDate: stage === "paid" ? (paidKey || todayKey()) : undefined,
       notes: notes.trim(),
       // Never submit these as undefined — updateJob spreads the patch and
       // would wipe one-tap service metadata on an unrelated edit.
@@ -219,6 +235,27 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
           ) : null}
         </View>
 
+        {stage === "paid" ? (
+          <View style={styles.field}>
+            <Text style={styles.fieldLabel}>Paid Date</Text>
+            <TextInput
+              value={paidDisplay}
+              onChangeText={(t) => {
+                setPaidDisplay(formatDateInputDigits(t));
+                if (dateErrors.paid) setDateErrors((p) => ({ ...p, paid: undefined }));
+              }}
+              placeholder="12/15/2026"
+              placeholderTextColor={Colors.inkMuted}
+              style={[styles.input, dateErrors.paid ? styles.inputError : null]}
+              keyboardType="number-pad"
+              testID="input-job-paid"
+            />
+            {dateErrors.paid ? (
+              <Text style={styles.errorText}>{dateErrors.paid}</Text>
+            ) : null}
+          </View>
+        ) : null}
+
         <Text style={styles.sectionLabelText}>STAGE</Text>
         <View style={styles.stageRow}>
           {STAGE_ORDER.map((s) => {
@@ -231,6 +268,9 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
                   setStage(s);
                   if ((s === "completed" || s === "paid") && !completedDisplay) {
                     setCompletedDisplay(keyToDisplay(todayKey()));
+                  }
+                  if (s === "paid" && !paidDisplay) {
+                    setPaidDisplay(keyToDisplay(todayKey()));
                   }
                 }}
                 style={[

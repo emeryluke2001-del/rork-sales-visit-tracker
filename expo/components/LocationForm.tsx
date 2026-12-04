@@ -57,7 +57,9 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
   // Per-account service prices, set right on this form. Blank = no price yet.
   const [priceText, setPriceText] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      Object.entries(initial?.presetPriceOverrides ?? {}).map(([k, v]) => [k, String(v)])
+      Object.entries(initial?.presetPriceOverrides ?? {})
+        .filter(([, v]) => v > 0) // zero was never a price — treat as unset
+        .map(([k, v]) => [k, String(v)])
     )
   );
   const [priceErrors, setPriceErrors] = useState<Record<string, string | undefined>>({});
@@ -90,7 +92,8 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
       if (v === null) {
         pErrors[p.id] = moneyInputError(t) ?? "Dollars only, e.g. 42.50";
         badPrice = true;
-      } else {
+      } else if (v > 0) {
+        // Zero is no price: skip it so no 0 override is saved.
         overrides[p.id] = v;
       }
     }

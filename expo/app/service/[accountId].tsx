@@ -53,13 +53,16 @@ export default function LogServiceScreen() {
 
   const sorted = useMemo(() => presets.slice().sort((a, b) => a.sortOrder - b.sortOrder), [presets]);
   const selectedPresets = sorted.filter((p) => selected[p.id]);
+  // Zero is no price: an empty, zero or invalid draft counts as unset.
   const selectedTotal = selectedPresets.reduce((a, p) => {
     const draft = priceText[p.id];
-    if (draft !== undefined && draft.trim() !== "") {
-      const v = parseMoneyInput(draft.trim());
-      if (v !== null) return a + v;
+    if (draft !== undefined) {
+      const raw = draft.trim();
+      const v = raw === "" ? null : parseMoneyInput(raw);
+      return a + (v !== null && v > 0 ? v : 0);
     }
-    return a + (location?.presetPriceOverrides?.[p.id] ?? 0);
+    const saved = location?.presetPriceOverrides?.[p.id];
+    return a + (saved != null && saved > 0 ? saved : 0);
   }, 0);
 
   if (!location || !location.isAccount) {
@@ -71,25 +74,23 @@ export default function LogServiceScreen() {
   }
 
   // A typed price that parses wins immediately, so chips, the batch total and
-  // logged jobs all use it even before the store update re-renders.
-  // No fallback to the service's default: the price is open until filled in.
+  // logged jobs all use it even before the store update re-renders — and a
+  // cleared field drops the chip to "—" on the same keystroke, without waiting
+  // for blur. Zero counts as no price; there is no fallback default.
   const priceFor = (p: Preset): number => {
     const draft = priceText[p.id];
-    if (draft !== undefined && draft.trim() !== "") {
-      const v = parseMoneyInput(draft.trim());
-      if (v !== null) return v;
+    if (draft !== undefined) {
+      const raw = draft.trim();
+      const v = raw === "" ? null : parseMoneyInput(raw);
+      return v !== null && v > 0 ? v : 0;
     }
-    return location.presetPriceOverrides?.[p.id] ?? 0;
+    const saved = location.presetPriceOverrides?.[p.id];
+    return saved != null && saved > 0 ? saved : 0;
   };
 
-  // A price counts as set once the user typed one (draft) or saved one.
-  const hasPrice = (p: Preset): boolean => {
-    const draft = priceText[p.id];
-    if (draft !== undefined && draft.trim() !== "" && parseMoneyInput(draft.trim()) !== null) {
-      return true;
-    }
-    return location.presetPriceOverrides?.[p.id] != null;
-  };
+  // A price counts as set only when it parses and is above zero — whatever
+  // would actually be logged if the chip were tapped right now.
+  const hasPrice = (p: Preset): boolean => priceFor(p) > 0;
 
   const showSnack = (ids: string[], text: string) => {
     if (snackTimer.current) clearTimeout(snackTimer.current);
@@ -150,8 +151,10 @@ export default function LogServiceScreen() {
   const commitPrice = (p: Preset, text: string) => {
     const raw = text.trim();
     const next = { ...(location.presetPriceOverrides ?? {}) };
-    if (raw === "") {
-      // Cleared field: drop the override so the price is open again.
+    const val = raw === "" ? 0 : parseMoneyInput(raw);
+    if (val === null) return; // invalid draft stays in the field; nothing saved
+    if (val === 0) {
+      // Cleared or zero: drop the override, never save 0 as a price.
       if (next[p.id] !== undefined) {
         delete next[p.id];
         updateLocation(location.id, { presetPriceOverrides: next });
@@ -159,8 +162,6 @@ export default function LogServiceScreen() {
       setPriceText((prev) => ({ ...prev, [p.id]: "" }));
       return;
     }
-    const val = parseMoneyInput(raw);
-    if (val === null) return; // invalid draft stays in the field; nothing saved
     if (next[p.id] !== val) {
       next[p.id] = val;
       updateLocation(location.id, { presetPriceOverrides: next });
