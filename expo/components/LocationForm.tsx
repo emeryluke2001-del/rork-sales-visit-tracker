@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,9 +9,11 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Check } from "lucide-react-native";
+import { Check, Plus } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { STATUS_META, VisitStatus, Location, ServiceFrequency } from "@/types/location";
+import { usePresets } from "@/providers/PresetsProvider";
+import { parseMoneyInput, moneyInputError } from "@/utils/money";
 
 export type LocationFormValue = Omit<Location, "id" | "createdAt" | "updatedAt" | "visits">;
 
@@ -34,6 +36,7 @@ const FREQ_OPTIONS: { key: ServiceFrequency; label: string }[] = [
 
 export default function LocationForm({ initial, onSubmit, submitLabel, showFirstVisit, isAccount }: Props) {
   const styles = makeStyles(Colors);
+  const { presets, addPreset } = usePresets();
   const [businessName, setBusinessName] = useState<string>(initial?.businessName ?? "");
   const [address, setAddress] = useState<string>(initial?.address ?? "");
   const [contactName, setContactName] = useState<string>(initial?.contactName ?? "");
@@ -51,6 +54,22 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
   const [firstVisitNote, setFirstVisitNote] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [nameError, setNameError] = useState<string | null>(null);
+  // Per-account service prices, set right on this form. Blank = no price yet.
+  const [priceText, setPriceText] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(initial?.presetPriceOverrides ?? {}).map(([k, v]) => [k, String(v)])
+    )
+  );
+  const [priceErrors, setPriceErrors] = useState<Record<string, string | undefined>>({});
+  const [newServiceOpen, setNewServiceOpen] = useState<boolean>(false);
+  const [newServiceName, setNewServiceName] = useState<string>("");
+  const [newServicePrice, setNewServicePrice] = useState<string>("");
+  const [newServiceError, setNewServiceError] = useState<string | null>(null);
+
+  const sortedPresets = useMemo(
+    () => presets.slice().sort((a, b) => a.sortOrder - b.sortOrder),
+    [presets]
+  );
 
   const valid = businessName.trim().length > 0;
 
@@ -60,6 +79,23 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
       setNameError("Name is required");
       return;
     }
+    // Validate the per-account prices; an invalid one blocks the submit.
+    const overrides: Record<string, number> = {};
+    const pErrors: Record<string, string | undefined> = {};
+    let badPrice = false;
+    for (const p of sortedPresets) {
+      const t = (priceText[p.id] ?? "").trim();
+      if (t === "") continue;
+      const v = parseMoneyInput(t);
+      if (v === null) {
+        pErrors[p.id] = moneyInputError(t) ?? "Dollars only, e.g. 42.50";
+        badPrice = true;
+      } else {
+        overrides[p.id] = v;
+      }
+    }
+    setPriceErrors(pErrors);
+    if (badPrice) return;
     setSubmitting(true);
     const n = parseInt(nDaysText.replace(/[^0-9]/g, ""), 10);
     onSubmit({
@@ -84,9 +120,35 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
               serviceFrequency === "every_n_days" && n > 0
                 ? n
                 : initial?.serviceIntervalDays,
+            presetPriceOverrides: overrides,
           }
         : {}),
     }, firstVisitNote);
+  };
+
+  const commitNewService = () => {
+    const name = newServiceName.trim();
+    if (name === "") {
+      setNewServiceError("Service name is required");
+      return;
+    }
+    const t = newServicePrice.trim();
+    let price = 0;
+    if (t !== "") {
+      const v = parseMoneyInput(t);
+      if (v === null) {
+        setNewServiceError(moneyInputError(t) ?? "Dollars only, e.g. 42.50");
+        return;
+      }
+      price = v;
+    }
+    const preset = addPreset({ name, defaultPrice: price, notesTemplate: "" });
+    // The price typed here belongs to this account.
+    setPriceText((prev) => ({ ...prev, [preset.id]: price > 0 ? String(price) : "" }));
+    setNewServiceName("");
+    setNewServicePrice("");
+    setNewServiceError(null);
+    setNewServiceOpen(false);
   };
 
   const commitNDays = (text: string) => {
@@ -255,6 +317,96 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
                 How often this account needs service. Shown on the route.
               </Text>
             )}
+
+            {/* Services & prices for this account — set the price each service
+                is billed at here; it's used whenever you log it. */}
+            <View style={styles.sectionLabel}>
+              <Text style={styles.sectionLabelText}>SERVICES & PRICES</Text>
+            </View>
+            {sortedPresets.map((p) => (
+              <View key={p.id} style={styles.servicePriceRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.servicePriceName} numberOfLines={1}>
+                    {p.name}
+                  </Text>
+                  {priceErrors[p.id] ? (
+                    <Text style={styles.errorText}>{priceErrors[p.id]}</Text>
+                  ) : null}
+                </View>
+                <TextInput
+                  value={priceText[p.id] ?? ""}
+                  onChangeText={(t) => {
+                    setPriceText((prev) => ({ ...prev, [p.id]: t }));
+                    if (priceErrors[p.id]) {
+                      setPriceErrors((prev) => ({ ...prev, [p.id]: undefined }));
+                    }
+                  }}
+                  placeholder="Set price"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={[styles.servicePriceInput, priceErrors[p.id] ? styles.inputError : null]}
+                  keyboardType="decimal-pad"
+                  testID={`account-price-${p.id}`}
+                />
+              </View>
+            ))}
+            {newServiceOpen ? (
+              <View style={styles.newServiceBox}>
+                <TextInput
+                  value={newServiceName}
+                  onChangeText={(t) => {
+                    setNewServiceName(t);
+                    if (newServiceError) setNewServiceError(null);
+                  }}
+                  placeholder="Service name (e.g. Lawn mow)"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.input}
+                  testID="input-new-service-name"
+                />
+                <TextInput
+                  value={newServicePrice}
+                  onChangeText={(t) => {
+                    setNewServicePrice(t);
+                    if (newServiceError) setNewServiceError(null);
+                  }}
+                  placeholder="Price (optional)"
+                  placeholderTextColor={Colors.inkMuted}
+                  style={styles.input}
+                  keyboardType="decimal-pad"
+                  testID="input-new-service-price"
+                />
+                {newServiceError ? <Text style={styles.errorText}>{newServiceError}</Text> : null}
+                <View style={styles.newServiceActions}>
+                  <Pressable
+                    onPress={() => {
+                      setNewServiceOpen(false);
+                      setNewServiceName("");
+                      setNewServicePrice("");
+                      setNewServiceError(null);
+                    }}
+                    hitSlop={8}
+                    testID="cancel-new-service"
+                  >
+                    <Text style={styles.newServiceCancel}>Cancel</Text>
+                  </Pressable>
+                  <Pressable onPress={commitNewService} style={styles.newServiceAddBtn} testID="add-new-service">
+                    <Check size={14} color={Colors.onPrimary} strokeWidth={3} />
+                    <Text style={styles.newServiceAddText}>Add service</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setNewServiceOpen(true)}
+                style={styles.newServiceLink}
+                testID="open-new-service"
+              >
+                <Plus size={14} color={Colors.navy} strokeWidth={2.5} />
+                <Text style={styles.newServiceLinkText}>Add a new service</Text>
+              </Pressable>
+            )}
+            <Text style={styles.freqHint}>
+              These prices are saved for this account and used every time you log a service here.
+            </Text>
           </>
         ) : null}
 
@@ -362,6 +514,59 @@ const makeStyles = (Colors: ThemeColors) =>
     color: Colors.danger,
     marginTop: 4,
   },
+  servicePriceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 6,
+  },
+  servicePriceName: { flex: 1, fontSize: 14, fontWeight: "600", color: Colors.ink },
+  servicePriceInput: {
+    width: 100,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: Colors.ink,
+    backgroundColor: Colors.paper,
+    textAlign: "right",
+  },
+  newServiceBox: {
+    borderWidth: 1,
+    borderColor: Colors.line,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+    backgroundColor: Colors.paper,
+    marginTop: 4,
+  },
+  newServiceActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 16,
+  },
+  newServiceCancel: { fontSize: 13, fontWeight: "600", color: Colors.inkSoft },
+  newServiceAddBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.primary,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  newServiceAddText: { color: Colors.onPrimary, fontSize: 13, fontWeight: "700" },
+  newServiceLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    paddingVertical: 6,
+  },
+  newServiceLinkText: { fontSize: 13, fontWeight: "700", color: Colors.navy },
   input: {
     backgroundColor: Colors.paper,
     borderWidth: 1,
