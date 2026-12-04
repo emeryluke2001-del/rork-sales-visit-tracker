@@ -59,7 +59,7 @@ export default function LogServiceScreen() {
       const v = parseMoneyInput(draft.trim());
       if (v !== null) return a + v;
     }
-    return a + (location?.presetPriceOverrides?.[p.id] ?? p.defaultPrice);
+    return a + (location?.presetPriceOverrides?.[p.id] ?? 0);
   }, 0);
 
   if (!location || !location.isAccount) {
@@ -72,13 +72,23 @@ export default function LogServiceScreen() {
 
   // A typed price that parses wins immediately, so chips, the batch total and
   // logged jobs all use it even before the store update re-renders.
+  // No fallback to the service's default: the price is open until filled in.
   const priceFor = (p: Preset): number => {
     const draft = priceText[p.id];
     if (draft !== undefined && draft.trim() !== "") {
       const v = parseMoneyInput(draft.trim());
       if (v !== null) return v;
     }
-    return location.presetPriceOverrides?.[p.id] ?? p.defaultPrice;
+    return location.presetPriceOverrides?.[p.id] ?? 0;
+  };
+
+  // A price counts as set once the user typed one (draft) or saved one.
+  const hasPrice = (p: Preset): boolean => {
+    const draft = priceText[p.id];
+    if (draft !== undefined && draft.trim() !== "" && parseMoneyInput(draft.trim()) !== null) {
+      return true;
+    }
+    return location.presetPriceOverrides?.[p.id] != null;
   };
 
   const showSnack = (ids: string[], text: string) => {
@@ -107,6 +117,10 @@ export default function LogServiceScreen() {
       setSelected((prev) => ({ ...prev, [p.id]: !prev[p.id] }));
       return;
     }
+    if (!hasPrice(p)) {
+      showSnack([], `Set a price for ${p.name} first`);
+      return;
+    }
     // Tapping a chip doesn't blur the price field (the keyboard stays up),
     // so commit any pending draft here or the override never saves.
     if (priceText[p.id] !== undefined) commitPrice(p, priceText[p.id]);
@@ -114,8 +128,7 @@ export default function LogServiceScreen() {
     showSnack([job.id], `Logged ${p.name} · ${formatMoney(job.amount)}`);
   };
 
-  // The field starts empty with the default as placeholder, so typing never
-  // appends to the old value; a stored override shows as its own text.
+  // The field is open until a price is filled in; a saved price shows as text.
   const priceDisplay = (p: Preset): string => {
     const override = location.presetPriceOverrides?.[p.id];
     return priceText[p.id] ?? (override != null ? String(override) : "");
@@ -125,7 +138,7 @@ export default function LogServiceScreen() {
     const raw = text.trim();
     const next = { ...(location.presetPriceOverrides ?? {}) };
     if (raw === "") {
-      // Cleared field: drop the override so the default price applies again.
+      // Cleared field: drop the override so the price is open again.
       if (next[p.id] !== undefined) {
         delete next[p.id];
         updateLocation(location.id, { presetPriceOverrides: next });
@@ -144,6 +157,10 @@ export default function LogServiceScreen() {
 
   const saveBatch = () => {
     if (selectedPresets.length === 0) return;
+    if (selectedPresets.some((p) => !hasPrice(p))) {
+      showSnack([], "Set prices for all selected services first");
+      return;
+    }
     const created = selectedPresets.map((p) => {
       if (priceText[p.id] !== undefined) commitPrice(p, priceText[p.id]);
       return makeJob(p);
@@ -225,28 +242,29 @@ export default function LogServiceScreen() {
                       <Text style={styles.presetName} numberOfLines={1}>
                         {p.name}
                       </Text>
-                      <Text style={styles.presetPrice}>{formatMoney(priceFor(p))}</Text>
+                      <Text style={styles.presetPrice}>
+                        {hasPrice(p) ? formatMoney(priceFor(p)) : "—"}
+                      </Text>
                     </Pressable>
                   );
                 })}
               </View>
 
-              {/* Price overrides */}
+              {/* Per-account prices */}
               <Text style={[styles.sectionText, { marginTop: 20 }]}>
-                Default prices for this account (blank = the service's default)
+                Prices for this account
               </Text>
               {sorted.map((p) => (
                 <View key={p.id} style={styles.priceRow}>
                   <Text style={styles.priceName} numberOfLines={1}>
                     {p.name}
                   </Text>
-                  <Text style={styles.priceDefault}>default {formatMoney(p.defaultPrice)}</Text>
                   <TextInput
                     value={priceDisplay(p)}
                     onChangeText={(t) => setPriceText((prev) => ({ ...prev, [p.id]: t }))}
                     onEndEditing={(e) => commitPrice(p, e.nativeEvent.text)}
                     onBlur={() => commitPrice(p, priceText[p.id] ?? priceDisplay(p))}
-                    placeholder={String(p.defaultPrice)}
+                    placeholder="Set price"
                     placeholderTextColor={Colors.inkMuted}
                     style={styles.priceInput}
                     keyboardType="decimal-pad"
@@ -255,8 +273,8 @@ export default function LogServiceScreen() {
                 </View>
               ))}
               <Text style={styles.hint}>
-                Saved for this account: leave a price in here and every time you log that service
-                for this account it uses it. Clear a price to go back to the service's default.
+                Set a price for each service — it's saved for this account and used every time
+                you log that service here. Clear a price to leave it open again.
               </Text>
             </>
           )}
