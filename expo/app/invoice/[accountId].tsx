@@ -353,11 +353,13 @@ export default function InvoiceScreen() {
         let uri = printed.uri;
         try {
           // Name the file after the invoice before the share sheet opens.
+          // move() is async — it must be awaited or its rejection escapes.
           const dest = new FileSystem.File(FileSystem.Paths.cache, `${number}.pdf`);
           if (dest.exists) dest.delete();
-          new FileSystem.File(printed.uri).move(dest);
+          await new FileSystem.File(printed.uri).move(dest);
           uri = dest.uri;
         } catch (e) {
+          // Rename is cosmetic: share the printed file under its own name.
           console.log("[invoice] pdf rename failed", e);
         }
         const available = await Sharing.isAvailableAsync();
@@ -442,7 +444,7 @@ export default function InvoiceScreen() {
       <Stack.Screen options={{ title: step === "edit" ? "Edit invoice" : "Review invoice" }} />
       <SafeAreaView style={styles.container} edges={["top"]}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ flex: 1 }}
         >
           {step === "edit" ? (
@@ -719,7 +721,7 @@ const makeStyles = (Colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.cream },
     center: { alignItems: "center", justifyContent: "center" },
-    content: { padding: 20, paddingBottom: 40, gap: 14 },
+    content: { padding: 20, paddingBottom: 80, gap: 14 },
     card: {
       backgroundColor: Colors.paper,
       borderRadius: 16,
