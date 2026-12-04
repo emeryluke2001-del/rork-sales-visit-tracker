@@ -389,8 +389,16 @@ const makeStyles = (Colors: ThemeColors) =>
     paddingVertical: 3,
     borderRadius: 8,
     marginTop: 4,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  stageMiniText: { fontSize: 10, fontWeight: "700", textTransform: "uppercase" },
+  stageMiniText: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    lineHeight: 14,
+    textAlign: "center",
+  },
   jobAmount: { fontSize: 14, fontWeight: "700", color: Colors.brandText },
   dirBtn: {
     flexDirection: "row",

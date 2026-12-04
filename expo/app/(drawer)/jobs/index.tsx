@@ -296,9 +296,19 @@ const makeStyles = (Colors: ThemeColors) =>
     backgroundColor: Colors.paper,
     borderWidth: 1,
     borderColor: Colors.line,
+    // Explicit centering + line height so the label sits centered in the pill
+    // on web too (browsers lay text out differently than native).
+    alignItems: "center",
+    justifyContent: "center",
   },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  chipText: { fontSize: 13, color: Colors.inkSoft, fontWeight: "600" },
+  chipText: {
+    fontSize: 13,
+    color: Colors.inkSoft,
+    fontWeight: "600",
+    lineHeight: 18,
+    textAlign: "center",
+  },
   chipTextActive: { color: Colors.onPrimary },
   listContent: { paddingHorizontal: 20, paddingBottom: 100, gap: 12, paddingTop: 4 },
   card: {
@@ -323,8 +333,19 @@ const makeStyles = (Colors: ThemeColors) =>
     alignItems: "center",
     justifyContent: "space-between",
   },
-  stageChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-  stageChipText: { fontSize: 12, fontWeight: "700" },
+  stageChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stageChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 16,
+    textAlign: "center",
+  },
   cardActions: { flexDirection: "row", gap: 8 },
   iconBtn: { padding: 6 },
   empty: { alignItems: "center", paddingVertical: 60, paddingHorizontal: 40 },
