@@ -5,7 +5,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -128,33 +127,35 @@ export default function JobsScreen() {
         </Pressable>
       </View>
 
-      {/* Stage filter tabs — a plain horizontal ScrollView sizes itself to the
-          chips' height on device; a horizontal FlatList clips them in half. */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 12 }}
-      >
-        {FILTERS.map((item) => {
-          const active = filter === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              onPress={() => {
-                haptic();
-                setFilter(item.key);
-              }}
-              style={[styles.chip, active && styles.chipActive]}
-              testID={`filter-${item.key}`}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      {/* Stage filter tabs — same structure and styles as the Sales screen's
+          chip row (row wrapper + plain text), which renders correctly on
+          device; the text sets its own height so nothing clips it. */}
+      <View style={styles.filterRow}>
+        <FlatList
+          horizontal
+          data={FILTERS}
+          keyExtractor={(i) => i.key}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingRight: 16 }}
+          renderItem={({ item }) => {
+            const active = filter === item.key;
+            return (
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setFilter(item.key);
+                }}
+                style={[styles.chip, active && styles.chipActive]}
+                testID={`filter-${item.key}`}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          }}
+        />
+      </View>
 
       <FlatList
         data={visible}
@@ -313,16 +314,13 @@ const makeStyles = (Colors: ThemeColors) =>
     justifyContent: "center",
   },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  chipText: {
-    fontSize: 13,
-    color: Colors.inkSoft,
-    fontWeight: "600",
-    textAlign: "center",
-    // No fixed lineHeight: with the phone's font scale the glyphs grow past a
-    // hardcoded line box and get clipped. Let the text set its own height;
-    // includeFontPadding: false keeps Android's extra leading off the pill.
-    includeFontPadding: false,
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: 20,
+    paddingVertical: 12,
   },
+  chipText: { fontSize: 13, color: Colors.inkSoft, fontWeight: "600" },
   chipTextActive: { color: Colors.onPrimary },
   listContent: { paddingHorizontal: 20, paddingBottom: 100, gap: 12, paddingTop: 4 },
   card: {
@@ -357,8 +355,8 @@ const makeStyles = (Colors: ThemeColors) =>
   stageChipText: {
     fontSize: 12,
     fontWeight: "700",
+    lineHeight: 16,
     textAlign: "center",
-    includeFontPadding: false,
   },
   cardActions: { flexDirection: "row", gap: 8 },
   iconBtn: { padding: 6 },
