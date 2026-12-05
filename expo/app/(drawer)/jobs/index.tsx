@@ -317,8 +317,11 @@ const makeStyles = (Colors: ThemeColors) =>
     fontSize: 13,
     color: Colors.inkSoft,
     fontWeight: "600",
-    lineHeight: 18,
     textAlign: "center",
+    // No fixed lineHeight: with the phone's font scale the glyphs grow past a
+    // hardcoded line box and get clipped. Let the text set its own height;
+    // includeFontPadding: false keeps Android's extra leading off the pill.
+    includeFontPadding: false,
   },
   chipTextActive: { color: Colors.onPrimary },
   listContent: { paddingHorizontal: 20, paddingBottom: 100, gap: 12, paddingTop: 4 },
@@ -354,8 +357,8 @@ const makeStyles = (Colors: ThemeColors) =>
   stageChipText: {
     fontSize: 12,
     fontWeight: "700",
-    lineHeight: 16,
     textAlign: "center",
+    includeFontPadding: false,
   },
   cardActions: { flexDirection: "row", gap: 8 },
   iconBtn: { padding: 6 },
