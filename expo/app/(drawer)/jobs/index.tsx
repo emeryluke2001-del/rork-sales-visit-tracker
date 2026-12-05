@@ -355,8 +355,11 @@ const makeStyles = (Colors: ThemeColors) =>
   stageChipText: {
     fontSize: 12,
     fontWeight: "700",
-    lineHeight: 16,
     textAlign: "center",
+    // No fixed lineHeight: with the phone's font scale the glyphs grow past a
+    // hardcoded line box and get clipped at the bottom. The text sets its own
+    // height; the chip's centering keeps the label seated in the pill.
+    includeFontPadding: false,
   },
   cardActions: { flexDirection: "row", gap: 8 },
   iconBtn: { padding: 6 },
