@@ -127,8 +127,11 @@ export default function InvoiceScreen() {
     if (invoicesLoading || jobsLoading || settingsLoading) return;
     initializedRef.current = true;
     // From is prefilled visibly: what the user types (including empty) stays
-    // until they fix it — nothing silently refills it.
-    setFromOverride(match ? match.fromName ?? prefillFrom : prefillFrom);
+    // until they fix it — nothing silently refills it. The functional update
+    // keeps text typed before the stores finished loading (no cursor jump).
+    setFromOverride((prev) =>
+      prev === null ? (match ? match.fromName ?? prefillFrom : prefillFrom) : prev
+    );
     if (match) {
       setNumberOverride(match.number);
       setDateOverride(match.issueDateKey);
@@ -490,7 +493,7 @@ export default function InvoiceScreen() {
 
                 <Text style={styles.fieldLabel}>From</Text>
                 <TextInput
-                  value={fromOverride ?? prefillFrom}
+                  value={fromOverride ?? ""}
                   onChangeText={setFromOverride}
                   placeholder="Your business name"
                   placeholderTextColor={Colors.inkMuted}

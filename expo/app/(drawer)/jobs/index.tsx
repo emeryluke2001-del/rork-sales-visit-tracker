@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -127,30 +128,33 @@ export default function JobsScreen() {
         </Pressable>
       </View>
 
-      <FlatList
+      {/* Stage filter tabs — a plain horizontal ScrollView sizes itself to the
+          chips' height on device; a horizontal FlatList clips them in half. */}
+      <ScrollView
         horizontal
-        data={FILTERS}
-        keyExtractor={(i) => i.key}
         showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0 }}
         contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 12 }}
-        renderItem={({ item }) => {
+      >
+        {FILTERS.map((item) => {
           const active = filter === item.key;
           return (
             <Pressable
+              key={item.key}
               onPress={() => {
                 haptic();
                 setFilter(item.key);
               }}
               style={[styles.chip, active && styles.chipActive]}
+              testID={`filter-${item.key}`}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
                 {item.label}
               </Text>
             </Pressable>
           );
-        }}
-      />
+        })}
+      </ScrollView>
 
       <FlatList
         data={visible}
