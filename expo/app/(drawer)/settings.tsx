@@ -21,13 +21,11 @@ import { BusinessMode } from "@/types/settings";
 import { parseMoneyInput } from "@/utils/money";
 
 const MODES: { key: BusinessMode; label: string }[] = [
-  { key: "sales", label: "Sales" },
-  { key: "routes", label: "Routes" },
+  { key: "sales", label: "High volume" },
+  { key: "routes", label: "Low volume" },
   { key: "both", label: "Both" },
 ];
 
-// Quick-fill shortcuts for the free-text business type field.
-const BIZ_TYPES = ["Lawn care", "Landscaping", "Cleaning", "Handyman", "Sales"];
 
 function PresetRow({
   name,
@@ -136,10 +134,11 @@ export default function SettingsScreen() {
   const mode: BusinessMode = settings?.businessMode ?? "sales";
   const routesOn = mode === "routes" || mode === "both";
   const sorted = [...presets].sort((a, b) => a.sortOrder - b.sortOrder);
-  // Business banner: collapsed shows the name + type; tap opens the editor.
+  // Business banner: collapsed shows the name; tap opens the editor. The
+  // business type is the High/Low volume setting below — same profile,
+  // kept tied to this name unless changed there.
   const [bizOpen, setBizOpen] = useState<boolean>(false);
   const bizName = (settings?.myBusinessName ?? "").trim();
-  const bizType = (settings?.businessType ?? "").trim();
 
   const confirmDeletePreset = (id: string, name: string) => {
     Alert.alert("Delete service?", `"${name}" will be removed. Logged jobs are not affected.`, [
@@ -150,10 +149,10 @@ export default function SettingsScreen() {
 
   const modeHint =
     mode === "sales"
-      ? "Sales visits and job pipeline only."
+      ? "High volume — sales visits and job pipeline only."
       : mode === "routes"
-        ? "Recurring service routes and billing only."
-        : "Sales and service routes together.";
+        ? "Low volume — recurring service routes and billing only."
+        : "High and low volume together.";
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: Colors.cream }]} edges={["top"]}>
@@ -190,12 +189,11 @@ export default function SettingsScreen() {
               <Text style={styles.bannerName} numberOfLines={1}>
                 {bizName || "Set your business name"}
               </Text>
-              <Text style={styles.bannerType} numberOfLines={1}>
-                {bizType ||
-                  (bizName
-                    ? "Tap to add its type"
-                    : "Tap to add — invoices use it automatically")}
-              </Text>
+              {!bizName ? (
+                <Text style={styles.bannerType} numberOfLines={1}>
+                  Tap to add — invoices use it automatically
+                </Text>
+              ) : null}
             </View>
             <Pencil size={16} color="rgba(250,247,242,0.7)" />
           </View>
@@ -211,41 +209,9 @@ export default function SettingsScreen() {
               style={[styles.input, { color: Colors.ink }]}
               testID="input-banner-business-name"
             />
-            <Text style={[styles.fieldLabel, { color: Colors.ink, marginTop: 14 }]}>
-              Business type
-            </Text>
-            <TextInput
-              value={settings?.businessType ?? ""}
-              onChangeText={(t) => updateSettings({ businessType: t })}
-              placeholder="e.g. Lawn care"
-              placeholderTextColor={Colors.inkMuted}
-              style={[styles.input, { color: Colors.ink }]}
-              testID="input-business-type"
-            />
-            <View style={styles.bizTypeRow}>
-              {BIZ_TYPES.map((t) => {
-                const active = bizType === t;
-                return (
-                  <Pressable
-                    key={t}
-                    onPress={() => updateSettings({ businessType: t })}
-                    style={[styles.bizTypeChip, active && styles.bizTypeChipActive]}
-                    testID={`business-type-${t}`}
-                  >
-                    <Text
-                      style={[
-                        styles.segText,
-                        active && styles.segTextActive,
-                      ]}
-                    >
-                      {t}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
             <Text style={[styles.modeHint, { color: Colors.inkMuted }]}>
               This name fills the "From" line on every invoice automatically.
+              Its business type is the High/Low volume setting below.
             </Text>
           </View>
         ) : null}
@@ -458,21 +424,6 @@ const makeStyles = (Colors: ThemeColors) =>
       color: "rgba(250,247,242,0.75)",
       marginTop: 2,
     },
-    bizTypeRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 6,
-      marginTop: 10,
-    },
-    bizTypeChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: Colors.line,
-      backgroundColor: Colors.cream,
-    },
-    bizTypeChipActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
     segRow: { flexDirection: "row", gap: 6 },
     segBtn: {
       flex: 1,

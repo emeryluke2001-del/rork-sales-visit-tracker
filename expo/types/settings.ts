@@ -6,8 +6,6 @@ export interface AppSettings {
   crewMemberName: string;
   /** User's own business name — prefills "From" on invoices. */
   myBusinessName?: string;
-  /** What kind of business it is (e.g. "Lawn care"), shown on the banner. */
-  businessType?: string;
   /** Invoice template: closing thank-you line. Empty = app default. */
   invoiceThankYou?: string;
   /** Invoice template: how the customer should pay. Empty = app default. */
