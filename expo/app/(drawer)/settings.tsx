@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ChevronRight, Plus, Shield, Trash2 } from "lucide-react-native";
+import { Building2, ChevronRight, Pencil, Plus, Shield, Trash2 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
   Alert,
@@ -25,6 +25,9 @@ const MODES: { key: BusinessMode; label: string }[] = [
   { key: "routes", label: "Routes" },
   { key: "both", label: "Both" },
 ];
+
+// Quick-fill shortcuts for the free-text business type field.
+const BIZ_TYPES = ["Lawn care", "Landscaping", "Cleaning", "Handyman", "Sales"];
 
 function PresetRow({
   name,
@@ -133,6 +136,10 @@ export default function SettingsScreen() {
   const mode: BusinessMode = settings?.businessMode ?? "sales";
   const routesOn = mode === "routes" || mode === "both";
   const sorted = [...presets].sort((a, b) => a.sortOrder - b.sortOrder);
+  // Business banner: collapsed shows the name + type; tap opens the editor.
+  const [bizOpen, setBizOpen] = useState<boolean>(false);
+  const bizName = (settings?.myBusinessName ?? "").trim();
+  const bizType = (settings?.businessType ?? "").trim();
 
   const confirmDeletePreset = (id: string, name: string) => {
     Alert.alert("Delete service?", `"${name}" will be removed. Logged jobs are not affected.`, [
@@ -166,6 +173,82 @@ export default function SettingsScreen() {
             <Text style={[styles.subtitle, { color: Colors.inkSoft }]}>Business type and app info</Text>
           </View>
         </View>
+
+        {/* Business banner — the name every invoice is sent from.
+            One business today; a second can be added alongside it later. */}
+        <Pressable
+          onPress={() => setBizOpen((v) => !v)}
+          style={[styles.bannerCard, { backgroundColor: Colors.navy }]}
+          testID="business-banner"
+        >
+          <View style={styles.bannerTop}>
+            <View style={styles.bannerIcon}>
+              <Building2 size={18} color={Colors.onPrimary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bannerLabel}>YOUR BUSINESS</Text>
+              <Text style={styles.bannerName} numberOfLines={1}>
+                {bizName || "Set your business name"}
+              </Text>
+              <Text style={styles.bannerType} numberOfLines={1}>
+                {bizType ||
+                  (bizName
+                    ? "Tap to add its type"
+                    : "Tap to add — invoices use it automatically")}
+              </Text>
+            </View>
+            <Pencil size={16} color="rgba(250,247,242,0.7)" />
+          </View>
+        </Pressable>
+        {bizOpen ? (
+          <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
+            <Text style={[styles.fieldLabel, { color: Colors.ink }]}>Business name</Text>
+            <TextInput
+              value={settings?.myBusinessName ?? ""}
+              onChangeText={(t) => updateSettings({ myBusinessName: t })}
+              placeholder="e.g. Smith Lawn Care"
+              placeholderTextColor={Colors.inkMuted}
+              style={[styles.input, { color: Colors.ink }]}
+              testID="input-banner-business-name"
+            />
+            <Text style={[styles.fieldLabel, { color: Colors.ink, marginTop: 14 }]}>
+              Business type
+            </Text>
+            <TextInput
+              value={settings?.businessType ?? ""}
+              onChangeText={(t) => updateSettings({ businessType: t })}
+              placeholder="e.g. Lawn care"
+              placeholderTextColor={Colors.inkMuted}
+              style={[styles.input, { color: Colors.ink }]}
+              testID="input-business-type"
+            />
+            <View style={styles.bizTypeRow}>
+              {BIZ_TYPES.map((t) => {
+                const active = bizType === t;
+                return (
+                  <Pressable
+                    key={t}
+                    onPress={() => updateSettings({ businessType: t })}
+                    style={[styles.bizTypeChip, active && styles.bizTypeChipActive]}
+                    testID={`business-type-${t}`}
+                  >
+                    <Text
+                      style={[
+                        styles.segText,
+                        active && styles.segTextActive,
+                      ]}
+                    >
+                      {t}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={[styles.modeHint, { color: Colors.inkMuted }]}>
+              This name fills the "From" line on every invoice automatically.
+            </Text>
+          </View>
+        ) : null}
 
         <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Business type</Text>
         <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
@@ -343,6 +426,53 @@ const makeStyles = (Colors: ThemeColors) =>
       padding: 14,
       marginBottom: 6,
     },
+    bannerCard: {
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 12,
+    },
+    bannerTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+    bannerIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: "rgba(250,247,242,0.14)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    bannerLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 1.2,
+      color: "rgba(250,247,242,0.65)",
+    },
+    bannerName: {
+      fontSize: 19,
+      fontWeight: "800",
+      letterSpacing: -0.3,
+      color: Colors.onPrimary,
+      marginTop: 2,
+    },
+    bannerType: {
+      fontSize: 12,
+      color: "rgba(250,247,242,0.75)",
+      marginTop: 2,
+    },
+    bizTypeRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 6,
+      marginTop: 10,
+    },
+    bizTypeChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: Colors.line,
+      backgroundColor: Colors.cream,
+    },
+    bizTypeChipActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
     segRow: { flexDirection: "row", gap: 6 },
     segBtn: {
       flex: 1,

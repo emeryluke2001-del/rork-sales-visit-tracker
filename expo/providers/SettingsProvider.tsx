@@ -25,6 +25,7 @@ function sanitize(raw: unknown): AppSettings | null {
     onboardingComplete: r.onboardingComplete === true,
     crewMemberName: typeof r.crewMemberName === "string" ? r.crewMemberName : "",
     myBusinessName: typeof r.myBusinessName === "string" ? r.myBusinessName : "",
+    businessType: typeof r.businessType === "string" ? r.businessType : "",
     invoiceThankYou: typeof r.invoiceThankYou === "string" ? r.invoiceThankYou : "",
     invoicePayInstructions:
       typeof r.invoicePayInstructions === "string" ? r.invoicePayInstructions : "",
