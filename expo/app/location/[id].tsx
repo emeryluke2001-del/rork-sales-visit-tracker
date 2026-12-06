@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Alert,
   Linking,
@@ -20,7 +20,10 @@ import {
   Calendar,
   Navigation,
   Building2,
+  Trophy,
 } from "lucide-react-native";
+import StartServiceSheet from "@/components/StartServiceSheet";
+import { useFeatures } from "@/hooks/useFeatures";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocationById, useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
@@ -47,16 +50,20 @@ export default function LocationDetailScreen() {
   const location = useLocationById(id);
   const { deleteLocation, deleteVisit, updateLocation } = useLocations();
   const { jobs, updateJob, deleteJob } = useJobs();
+  const { can } = useFeatures();
+  const [startOpen, setStartOpen] = useState<boolean>(false);
 
   const meta = useMemo(
     () => (location ? STATUS_META[location.status] : null),
     [location]
   );
 
-  if (!location || !meta) {
+  if (!location || !meta || location.canceledAt) {
     return (
       <View style={styles.notFound}>
-        <Text style={styles.notFoundText}>Location not found</Text>
+        <Text style={styles.notFoundText}>
+          {location?.canceledAt ? "This account was canceled" : "Location not found"}
+        </Text>
       </View>
     );
   }
@@ -183,7 +190,19 @@ export default function LocationDetailScreen() {
             <Building2 size={16} color={Colors.onPrimary} />
             <Text style={styles.accountBtnText}>View account</Text>
           </Pressable>
-        ) : (
+        ) : can("lead.markWon") ? (
+          <Pressable
+            onPress={() => setStartOpen(true)}
+            style={({ pressed }) => [
+              styles.accountBtn,
+              pressed && { opacity: 0.85 },
+            ]}
+            testID="mark-won-start-service"
+          >
+            <Trophy size={16} color={Colors.onPrimary} />
+            <Text style={styles.accountBtnText}>Mark won · Start service</Text>
+          </Pressable>
+        ) : can("lead.convertSimple") ? (
           <Pressable
             onPress={() =>
               Alert.alert(
@@ -211,7 +230,15 @@ export default function LocationDetailScreen() {
             <Building2 size={16} color={Colors.onPrimary} />
             <Text style={styles.accountBtnText}>Convert to account</Text>
           </Pressable>
-        )}
+        ) : null}
+
+        {!location.isAccount && can("lead.markWon") ? (
+          <StartServiceSheet
+            location={location}
+            visible={startOpen}
+            onClose={() => setStartOpen(false)}
+          />
+        ) : null}
 
         <View style={styles.quickRow}>
           <QuickBtn

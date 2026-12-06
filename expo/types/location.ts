@@ -27,6 +27,12 @@ export interface Location {
   serviceFrequency?: ServiceFrequency;
   serviceIntervalDays?: number;
   presetPriceOverrides?: Record<string, number>;
+  /** Main service chosen at "Mark won · Start service". */
+  servicePresetId?: string;
+  /** Local YYYY-MM-DD: first service day, used as next due until service is logged. */
+  serviceStartDate?: string;
+  /** Local YYYY-MM-DD the account was canceled. Hidden everywhere; removed once fully paid. */
+  canceledAt?: string;
   createdAt: string;
   updatedAt: string;
 }

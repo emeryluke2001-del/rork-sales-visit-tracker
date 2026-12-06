@@ -142,9 +142,9 @@ export default function LocationsScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1 }}>
           <DrawerMenuButton />
           <View style={{ flex: 1 }}>
-            <Text style={styles.hello}>Route Log</Text>
+            <Text style={styles.hello}>Leads</Text>
             <Text style={styles.subhello} numberOfLines={1}>
-              {stats.total} location{stats.total === 1 ? "" : "s"} · {stats.thisWeek} visit
+              {stats.total} lead{stats.total === 1 ? "" : "s"} · {stats.thisWeek} visit
               {stats.thisWeek === 1 ? "" : "s"} this week
             </Text>
           </View>

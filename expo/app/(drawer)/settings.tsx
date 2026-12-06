@@ -17,12 +17,13 @@ import Colors, { type ThemeColors } from "@/constants/colors";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
 import { useSettings } from "@/providers/SettingsProvider";
 import { usePresets } from "@/providers/PresetsProvider";
+import { useFeatures } from "@/hooks/useFeatures";
 import { BusinessMode } from "@/types/settings";
 import { parseMoneyInput } from "@/utils/money";
 
 const MODES: { key: BusinessMode; label: string }[] = [
-  { key: "sales", label: "High volume" },
-  { key: "routes", label: "Low volume" },
+  { key: "sales", label: "Sales only" },
+  { key: "routes", label: "Accounts only" },
   { key: "both", label: "Both" },
 ];
 
@@ -132,11 +133,10 @@ export default function SettingsScreen() {
   } = usePresets();
 
   const mode: BusinessMode = settings?.businessMode ?? "sales";
-  const routesOn = mode === "routes" || mode === "both";
+  const { can } = useFeatures();
   const sorted = [...presets].sort((a, b) => a.sortOrder - b.sortOrder);
   // Business banner: collapsed shows the name; tap opens the editor. The
-  // business type is the High/Low volume setting below — same profile,
-  // kept tied to this name unless changed there.
+  // workspaces are chosen in the Workspaces section below.
   const [bizOpen, setBizOpen] = useState<boolean>(false);
   const bizName = (settings?.myBusinessName ?? "").trim();
 
@@ -149,10 +149,10 @@ export default function SettingsScreen() {
 
   const modeHint =
     mode === "sales"
-      ? "High volume — sales visits and job pipeline only."
+      ? "Leads, pipeline, insights, notes and export."
       : mode === "routes"
-        ? "Low volume — recurring service routes and billing only."
-        : "High and low volume together.";
+        ? "Due, customers, work and billing for active accounts."
+        : "Both workspaces. Switch with the pill in the header; the app opens where you left off.";
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: Colors.cream }]} edges={["top"]}>
@@ -166,10 +166,10 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
-          <DrawerMenuButton />
+          <DrawerMenuButton hideSwitcher />
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: Colors.ink }]}>Settings</Text>
-            <Text style={[styles.subtitle, { color: Colors.inkSoft }]}>Business type and app info</Text>
+            <Text style={[styles.subtitle, { color: Colors.inkSoft }]}>Workspaces and app info</Text>
           </View>
         </View>
 
@@ -211,12 +211,11 @@ export default function SettingsScreen() {
             />
             <Text style={[styles.modeHint, { color: Colors.inkMuted }]}>
               This name fills the "From" line on every invoice automatically.
-              Its business type is the High/Low volume setting below.
             </Text>
           </View>
         ) : null}
 
-        <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Business type</Text>
+        <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Workspaces</Text>
         <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
           <View style={styles.segRow}>
             {MODES.map((m) => {
@@ -236,7 +235,7 @@ export default function SettingsScreen() {
           <Text style={[styles.modeHint, { color: Colors.inkMuted }]}>{modeHint}</Text>
         </View>
 
-        {routesOn ? (
+        {can("settings.crew") ? (
           <>
             <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Crew</Text>
             <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
@@ -253,7 +252,11 @@ export default function SettingsScreen() {
                 Recorded on one-tap service jobs.
               </Text>
             </View>
+          </>
+        ) : null}
 
+        {can("settings.invoice") ? (
+          <>
             <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Invoice</Text>
             <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
               <Text style={[styles.fieldLabel, { color: Colors.ink }]}>Your business name</Text>
@@ -294,7 +297,11 @@ export default function SettingsScreen() {
                 per invoice before sharing the PDF.
               </Text>
             </View>
+          </>
+        ) : null}
 
+        {can("settings.services") ? (
+          <>
             <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Services</Text>
             <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
               {sorted.length === 0 ? (

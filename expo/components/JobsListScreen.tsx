@@ -19,11 +19,23 @@ import { Job, JobStage, STAGE_META, STAGE_ORDER, formatMoney } from "@/types/job
 import { todayKey, keyToDisplay } from "@/utils/serviceSchedule";
 import * as Haptics from "expo-haptics";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
+import { useFeatures } from "@/hooks/useFeatures";
 
-const FILTERS: { key: "all" | JobStage; label: string }[] = [
-  { key: "all", label: "All" },
-  ...STAGE_ORDER.map((s) => ({ key: s as "all" | JobStage, label: STAGE_META[s].label })),
-];
+/**
+ * pipeline: Sales jobs (quotes to paid). With Accounts on, jobs logged from a
+ * service preset belong to Work, not the pipeline.
+ * work: jobs on active accounts; no Quoted stage (that is sales).
+ */
+export type JobsScope = "pipeline" | "work";
+
+const WORK_STAGES: JobStage[] = STAGE_ORDER.filter((s) => s !== "quoted");
+
+function filtersFor(stages: JobStage[]): { key: "all" | JobStage; label: string }[] {
+  return [
+    { key: "all", label: "All" },
+    ...stages.map((s) => ({ key: s as "all" | JobStage, label: STAGE_META[s].label })),
+  ];
+}
 
 function StageChip({
   stage,
@@ -46,11 +58,28 @@ function StageChip({
   );
 }
 
-export default function JobsScreen() {
+export default function JobsListScreen({ scope }: { scope: JobsScope }) {
   const styles = makeStyles(Colors);
-  const { jobs, updateJob, deleteJob } = useJobs();
-  const { locations } = useLocations();
+  const { jobs: allJobs, updateJob, deleteJob } = useJobs();
+  const { locations, allLocations } = useLocations();
+  const { can } = useFeatures();
+  const accountsOn = can("workspace.accounts");
+  const stages = scope === "work" ? WORK_STAGES : STAGE_ORDER;
+  const FILTERS = useMemo(() => filtersFor(stages), [stages]);
   const [filter, setFilter] = useState<"all" | JobStage>("all");
+
+  const jobs = useMemo(() => {
+    const canceled = new Set(allLocations.filter((l) => l.canceledAt).map((l) => l.id));
+    const activeAccounts = new Set(locations.filter((l) => l.isAccount).map((l) => l.id));
+    return allJobs.filter((j) => {
+      // Canceled accounts are hidden everywhere except Billing.
+      if (j.accountId && canceled.has(j.accountId)) return false;
+      if (scope === "work") {
+        return !!j.accountId && activeAccounts.has(j.accountId) && j.stage !== "quoted";
+      }
+      return accountsOn ? !j.presetId : true;
+    });
+  }, [allJobs, allLocations, locations, scope, accountsOn]);
   // Stage picker replaces the native Alert (which could not be styled).
   const [stageTarget, setStageTarget] = useState<Job | null>(null);
 
@@ -109,7 +138,7 @@ export default function JobsScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1 }}>
           <DrawerMenuButton />
           <View style={{ flex: 1 }}>
-            <Text style={styles.hello}>Jobs</Text>
+            <Text style={styles.hello}>{scope === "work" ? "Work" : "Pipeline"}</Text>
             <Text style={styles.subhello}>
               {jobs.length} job{jobs.length === 1 ? "" : "s"} · {formatMoney(outstanding)} outstanding
             </Text>
@@ -220,11 +249,17 @@ export default function JobsScreen() {
               <Briefcase size={28} color={Colors.navy} />
             </View>
             <Text style={styles.emptyTitle}>
-              {jobs.length === 0 ? "No jobs yet" : "Nothing in this stage"}
+              {jobs.length === 0
+                ? scope === "work"
+                  ? "No work logged yet"
+                  : "No deals yet"
+                : "Nothing in this stage"}
             </Text>
             <Text style={styles.emptyText}>
               {jobs.length === 0
-                ? "Tap + to add your first job. Link it to an account to track income."
+                ? scope === "work"
+                  ? "Work logged on your customers shows up here. Tap + to add a job."
+                  : "Tap + to add a quote or job. Link it to a lead or account to track income."
                 : "Try a different stage filter."}
             </Text>
           </View>
@@ -246,7 +281,7 @@ export default function JobsScreen() {
                 {stageTarget.title}
               </Text>
             ) : null}
-            {STAGE_ORDER.map((s) => {
+            {stages.map((s) => {
               const meta = STAGE_META[s];
               const active = stageTarget?.stage === s;
               return (

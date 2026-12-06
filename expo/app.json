@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sales Manager",
     "slug": "xehxvjwmetaompi76bokr",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "rork-app",
@@ -23,7 +23,7 @@
         "backgroundColor": "#117342"
       },
       "package": "com.efficientme.salesmanager",
-      "versionCode": 1,
+      "versionCode": 2,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {

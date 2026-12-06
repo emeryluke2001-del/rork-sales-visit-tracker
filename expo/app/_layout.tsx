@@ -13,6 +13,7 @@ import { DayNotesProvider } from "@/providers/DayNotesProvider";
 import { RouteOrderProvider } from "@/providers/RouteOrderProvider";
 import { InvoicesProvider } from "@/providers/InvoicesProvider";
 import Colors from "@/constants/colors";
+import CanceledAccountsSweeper from "@/components/CanceledAccountsSweeper";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -119,6 +120,7 @@ export default function RootLayout() {
                   <RouteOrderProvider>
                   <InvoicesProvider>
                     <StatusBar style="dark" />
+                    <CanceledAccountsSweeper />
                     <RootLayoutNav />
                   </InvoicesProvider>
                   </RouteOrderProvider>

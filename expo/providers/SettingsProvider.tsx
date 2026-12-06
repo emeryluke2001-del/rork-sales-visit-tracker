@@ -32,6 +32,8 @@ function sanitize(raw: unknown): AppSettings | null {
       typeof r.invoiceCounter === "number" && r.invoiceCounter > 0 && Number.isFinite(r.invoiceCounter)
         ? Math.floor(r.invoiceCounter)
         : 0,
+    lastWorkspace:
+      r.lastWorkspace === "sales" || r.lastWorkspace === "accounts" ? r.lastWorkspace : undefined,
   };
 }
 

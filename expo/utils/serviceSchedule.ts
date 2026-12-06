@@ -142,6 +142,12 @@ export function computeStop(loc: Location, jobs: Job[]): StopInfo | null {
   if (!interval) return null;
   const last = lastServiceKey(loc, jobs);
   if (!last) {
+    const start = loc.serviceStartDate && parseKey(loc.serviceStartDate) ? loc.serviceStartDate : null;
+    if (start) {
+      const today = todayKey();
+      const status: StopStatus = start < today ? "overdue" : start === today ? "due" : "upcoming";
+      return { interval, lastServiceKey: null, nextDueKey: start, status };
+    }
     return { interval, lastServiceKey: null, nextDueKey: null, status: "due" };
   }
   const next = addDaysKey(last, interval);

@@ -1,4 +1,7 @@
+/** Stored values kept as-is: sales = Sales only, routes = Accounts only, both = Both. */
 export type BusinessMode = "sales" | "routes" | "both";
+
+export type Workspace = "sales" | "accounts";
 
 export interface AppSettings {
   businessMode: BusinessMode;
@@ -12,4 +15,6 @@ export interface AppSettings {
   invoicePayInstructions?: string;
   /** Highest sequential invoice number used, e.g. 4 after INV-0004. */
   invoiceCounter?: number;
+  /** Last workspace the user had open; the app reopens there. */
+  lastWorkspace?: Workspace;
 }

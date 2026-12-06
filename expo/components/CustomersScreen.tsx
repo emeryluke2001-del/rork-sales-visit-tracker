@@ -9,7 +9,7 @@ import { useJobs } from "@/providers/JobsProvider";
 import { formatMoney } from "@/types/job";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
 
-export default function AccountsScreen() {
+export default function CustomersScreen() {
   const styles = makeStyles(Colors);
   const { locations } = useLocations();
   const { jobsByAccount } = useJobs();
@@ -40,9 +40,9 @@ export default function AccountsScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1 }}>
           <DrawerMenuButton />
           <View style={{ flex: 1 }}>
-            <Text style={styles.hello}>Accounts</Text>
+            <Text style={styles.hello}>Customers</Text>
             <Text style={styles.subhello}>
-              {accounts.length} account{accounts.length === 1 ? "" : "s"} · {formatMoney(summary.paid)} paid
+              {accounts.length} active account{accounts.length === 1 ? "" : "s"} · {formatMoney(summary.paid)} paid
             </Text>
           </View>
         </View>
@@ -60,7 +60,7 @@ export default function AccountsScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search accounts"
+          placeholder="Search customers"
           placeholderTextColor={Colors.inkMuted}
           style={styles.searchInput}
           testID="account-search-input"

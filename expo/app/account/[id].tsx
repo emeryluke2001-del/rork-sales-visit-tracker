@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import {
+  Alert,
   Linking,
   Platform,
   Pressable,
@@ -20,22 +21,33 @@ import {
   Wallet,
   Briefcase,
   Wrench,
+  XCircle,
 } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
-import { useSettings } from "@/providers/SettingsProvider";
-import { useLocationById } from "@/providers/LocationsProvider";
+import { useFeatures } from "@/hooks/useFeatures";
+import { useLocationById, useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { STAGE_META, formatMoney, type Job } from "@/types/job";
-import { computeStop, frequencyLabel, keyToDisplay, dateToKey } from "@/utils/serviceSchedule";
+import {
+  computeStop,
+  frequencyLabel,
+  keyToDisplay,
+  dateToKey,
+  todayKey,
+} from "@/utils/serviceSchedule";
+
+const OPEN_STAGES = new Set(["quoted", "scheduled", "in_progress"]);
 
 export default function AccountDetailScreen() {
   const styles = makeStyles(Colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const location = useLocationById(id);
-  const { jobsByAccount } = useJobs();
-  const { settings } = useSettings();
-  const routesOn =
-    settings?.businessMode === "routes" || settings?.businessMode === "both";
+  const { jobsByAccount, deleteJobs } = useJobs();
+  const { updateLocation } = useLocations();
+  const { can } = useFeatures();
+  const serviceOn = can("account.service");
+  const invoiceOn = can("billing.invoice");
+  const cancelOn = can("account.cancel");
 
   const jobs = useMemo(
     () => (id ? jobsByAccount[id] ?? [] : []),
@@ -78,6 +90,57 @@ export default function AccountDetailScreen() {
       </View>
     );
   }
+
+  if (location.canceledAt) {
+    return (
+      <>
+        <Stack.Screen options={{ title: location.businessName }} />
+        <View style={styles.notFound}>
+          <XCircle size={28} color={Colors.inkMuted} />
+          <Text style={[styles.notFoundText, { marginTop: 10, fontWeight: "700" }]}>
+            Canceled {keyToDisplay(location.canceledAt)}
+          </Text>
+          <Text style={[styles.notFoundText, { marginTop: 4, textAlign: "center", paddingHorizontal: 40 }]}>
+            Unpaid work stays in Billing until it is paid.
+          </Text>
+        </View>
+      </>
+    );
+  }
+
+  const confirmCancel = () => {
+    const openJobs = jobs.filter((j) => OPEN_STAGES.has(j.stage));
+    const unpaid = jobs.filter((j) => j.stage === "completed");
+    const lines: string[] = [
+      `${location.businessName} will disappear from Customers, Due and every list right away.`,
+    ];
+    if (openJobs.length > 0) {
+      lines.push(
+        `${openJobs.length} open job${openJobs.length === 1 ? "" : "s"} (quoted, scheduled or in progress) will be deleted.`
+      );
+    }
+    if (unpaid.length > 0) {
+      lines.push(
+        `${unpaid.length} unpaid job${unpaid.length === 1 ? "" : "s"} (${formatMoney(
+          unpaid.reduce((a, j) => a + j.amount, 0)
+        )}) will stay in Billing under "Canceled accounts: still open" until paid.`
+      );
+    }
+    lines.push("Paid history is kept as \u201cUnlinked \u00b7 " + location.businessName + "\u201d.");
+    Alert.alert("Cancel this account?", lines.join("\n\n"), [
+      { text: "Keep account", style: "cancel" },
+      {
+        text: openJobs.length > 0 ? `Cancel & delete ${openJobs.length}` : "Cancel account",
+        style: "destructive",
+        onPress: () => {
+          if (openJobs.length > 0) deleteJobs(openJobs.map((j) => j.id));
+          updateLocation(location.id, { canceledAt: todayKey() });
+          if (router.canGoBack()) router.back();
+          else router.replace("/(drawer)/routes/customers");
+        },
+      },
+    ]);
+  };
 
   const callPhone = () => {
     if (location.contactPhone) Linking.openURL(`tel:${location.contactPhone}`).catch(() => {});
@@ -167,7 +230,7 @@ export default function AccountDetailScreen() {
           </View>
         )}
 
-        {routesOn ? (
+        {serviceOn ? (
           <View style={styles.card}>
             <Text style={styles.cardLabel}>SERVICE</Text>
             <Text style={styles.serviceFreq}>{frequencyLabel(location)}</Text>
@@ -195,7 +258,7 @@ export default function AccountDetailScreen() {
               {totals.open > 0 ? ` · ${formatMoney(totals.open)} in pipeline` : ""}
             </Text>
             <View style={styles.jobActions}>
-              {routesOn && totals.owed > 0 ? (
+              {invoiceOn && totals.owed > 0 ? (
                 <Pressable
                   onPress={() => router.push(`/invoice/${location.id}`)}
                   style={styles.invoiceBtn}
@@ -275,6 +338,17 @@ export default function AccountDetailScreen() {
           <Navigation size={16} color={Colors.navy} />
           <Text style={styles.dirText}>Get directions</Text>
         </Pressable>
+
+        {cancelOn ? (
+          <Pressable
+            onPress={confirmCancel}
+            style={({ pressed }) => [styles.cancelBtn, pressed && { opacity: 0.8 }]}
+            testID="cancel-account"
+          >
+            <XCircle size={16} color={Colors.danger} />
+            <Text style={styles.cancelText}>Cancel account</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </>
   );
@@ -405,7 +479,6 @@ const makeStyles = (Colors: ThemeColors) =>
     fontSize: 10,
     fontWeight: "700",
     textTransform: "uppercase",
-    lineHeight: 14,
     textAlign: "center",
   },
   jobAmount: { fontSize: 14, fontWeight: "700", color: Colors.brandText },
@@ -421,4 +494,16 @@ const makeStyles = (Colors: ThemeColors) =>
     backgroundColor: Colors.paper,
   },
   dirText: { color: Colors.navy, fontSize: 14, fontWeight: "700" },
+  cancelBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(220,38,38,0.25)",
+    backgroundColor: "rgba(220,38,38,0.05)",
+  },
+  cancelText: { color: Colors.danger, fontSize: 14, fontWeight: "700" },
   });

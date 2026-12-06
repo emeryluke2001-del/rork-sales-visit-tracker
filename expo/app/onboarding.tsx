@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { MapPin, Route as RouteIcon } from "lucide-react-native";
+import { Layers, MapPin, Route as RouteIcon } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useSettings } from "@/providers/SettingsProvider";
 import { BusinessMode } from "@/types/settings";
@@ -11,8 +11,9 @@ export default function OnboardingScreen() {
   const { updateSettings } = useSettings();
 
   const choose = (mode: BusinessMode) => {
-    updateSettings({ businessMode: mode, onboardingComplete: true });
-    router.replace(mode === "routes" ? "/(drawer)/routes" : "/(drawer)/sales");
+    const ws = mode === "routes" ? "accounts" : "sales";
+    updateSettings({ businessMode: mode, onboardingComplete: true, lastWorkspace: ws });
+    router.replace(ws === "accounts" ? "/(drawer)/routes" : "/(drawer)/sales");
   };
 
   return (
@@ -29,9 +30,9 @@ export default function OnboardingScreen() {
           <MapPin size={26} color={Colors.brandText} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.cardTitle}>Sales & Visits</Text>
+          <Text style={styles.cardTitle}>Sales only</Text>
           <Text style={styles.cardText}>
-            Track business locations, log visits, and manage your job pipeline.
+            Leads, visits, and your sales pipeline.
           </Text>
         </View>
       </Pressable>
@@ -45,15 +46,31 @@ export default function OnboardingScreen() {
           <RouteIcon size={26} color={Colors.navy} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.cardTitle}>Service Routes</Text>
+          <Text style={styles.cardTitle}>Accounts only</Text>
           <Text style={styles.cardText}>
-            Recurring customer stops, one-tap service logging, and monthly billing.
+            Recurring customers, what's due, logged work, and billing.
+          </Text>
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={() => choose("both")}
+        style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
+        testID="onboarding-both"
+      >
+        <View style={[styles.iconWrap, { backgroundColor: "rgba(17,115,66,0.10)" }]}>
+          <Layers size={26} color={Colors.brandText} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardTitle}>Both</Text>
+          <Text style={styles.cardText}>
+            Win leads in Sales, then service them in Accounts. Flip with one tap.
           </Text>
         </View>
       </Pressable>
 
       <Text style={styles.helper}>
-        You can change this later — or enable both — in Settings.
+        You can change this later in Settings.
       </Text>
     </SafeAreaView>
   );

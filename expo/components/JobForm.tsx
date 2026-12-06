@@ -33,7 +33,7 @@ interface Props {
 
 export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const styles = makeStyles(Colors);
-  const { locations } = useLocations();
+  const { locations, allLocations } = useLocations();
   const accounts = useMemo(() => locations.filter((l) => l.isAccount), [locations]);
 
   const [accountId, setAccountId] = useState<string | undefined>(initial?.accountId);
@@ -64,7 +64,9 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [titleError, setTitleError] = useState<string | null>(null);
 
-  const account = accounts.find((a) => a.id === accountId);
+  // Picker lists active accounts; a job on a canceled account still shows its name.
+  const account =
+    accounts.find((a) => a.id === accountId) ?? allLocations.find((a) => a.id === accountId);
   const valid = title.trim().length > 0;
 
   const submit = () => {

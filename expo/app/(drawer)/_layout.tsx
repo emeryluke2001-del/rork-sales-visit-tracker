@@ -1,16 +1,15 @@
 import { Drawer } from "expo-router/drawer";
-import { Briefcase, Building2, MapPin, Route as RouteIcon, Settings } from "lucide-react-native";
+import { Building2, MapPin, Settings } from "lucide-react-native";
 import React from "react";
 import Colors from "@/constants/colors";
-import { useSettings } from "@/providers/SettingsProvider";
+import { useFeatures } from "@/hooks/useFeatures";
 
 export default function DrawerLayout() {
-  const { settings } = useSettings();
-  const mode = settings?.businessMode ?? "sales";
-  // Both drawer groups stay registered — Expo Router file routes must always
-  // exist; we only hide the items that don't match the business mode.
-  const showSales = mode !== "routes";
-  const showRoutes = mode === "routes" || mode === "both";
+  const { can } = useFeatures();
+  // Both workspace groups stay registered — Expo Router file routes must always
+  // exist; we only hide the items for a workspace that is turned off.
+  const showSales = can("workspace.sales");
+  const showAccounts = can("workspace.accounts");
 
   return (
     <Drawer
@@ -35,22 +34,8 @@ export default function DrawerLayout() {
       <Drawer.Screen
         name="routes"
         options={{
-          title: "Routes",
-          drawerItemStyle: showRoutes ? undefined : { display: "none" },
-          drawerIcon: ({ color, size }) => <RouteIcon color={color} size={size} />,
-        }}
-      />
-      <Drawer.Screen
-        name="jobs/index"
-        options={{
-          title: "Jobs",
-          drawerIcon: ({ color, size }) => <Briefcase color={color} size={size} />,
-        }}
-      />
-      <Drawer.Screen
-        name="accounts/index"
-        options={{
           title: "Accounts",
+          drawerItemStyle: showAccounts ? undefined : { display: "none" },
           drawerIcon: ({ color, size }) => <Building2 color={color} size={size} />,
         }}
       />

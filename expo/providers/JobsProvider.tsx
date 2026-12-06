@@ -93,6 +93,30 @@ export const [JobsProvider, useJobs] = createContextHook(() => {
     [write]
   );
 
+  /** Deletes several jobs in one write. */
+  const deleteJobs = useCallback(
+    (ids: string[]) => {
+      const set = new Set(ids);
+      return write((prev) => prev.filter((j) => !set.has(j.id)));
+    },
+    [write]
+  );
+
+  /** Keeps an account's jobs but detaches them, labelled "Unlinked · name". */
+  const unlinkAccountJobs = useCallback(
+    (accountId: string, name: string) => {
+      const now = new Date().toISOString();
+      return write((prev) =>
+        prev.map((j) =>
+          j.accountId === accountId
+            ? { ...j, accountId: undefined, unlinkedName: name, updatedAt: now }
+            : j
+        )
+      );
+    },
+    [write]
+  );
+
   const deleteAllJobs = useCallback(() => {
     write(() => []);
   }, [write]);
@@ -107,7 +131,17 @@ export const [JobsProvider, useJobs] = createContextHook(() => {
     return map;
   }, [jobs]);
 
-  return { jobs, isLoading: query.isLoading, addJob, updateJob, deleteJob, deleteAllJobs, jobsByAccount };
+  return {
+    jobs,
+    isLoading: query.isLoading,
+    addJob,
+    updateJob,
+    deleteJob,
+    deleteJobs,
+    unlinkAccountJobs,
+    deleteAllJobs,
+    jobsByAccount,
+  };
 });
 
 export function useJobById(id: string | undefined) {

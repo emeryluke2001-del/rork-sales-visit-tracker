@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   Receipt,
   Share2,
+  XCircle,
 } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
@@ -36,8 +37,35 @@ export default function BillingScreen() {
   const [copied, setCopied] = useState<boolean>(false);
   const styles = makeStyles(Colors);
 
-  const { locations } = useLocations();
-  const { jobs } = useJobs();
+  const { locations, allLocations } = useLocations();
+  const { jobs: allJobs } = useJobs();
+
+  // Canceled accounts leave the month view; their unpaid work is listed
+  // separately until it is paid (then it comes back as "Unlinked · name").
+  const canceledAccounts = useMemo(
+    () => allLocations.filter((l) => l.canceledAt),
+    [allLocations]
+  );
+  const jobs = useMemo(() => {
+    const canceled = new Set(canceledAccounts.map((l) => l.id));
+    return allJobs.filter((j) => !(j.accountId && canceled.has(j.accountId)));
+  }, [allJobs, canceledAccounts]);
+  const stillOpen = useMemo(
+    () =>
+      canceledAccounts
+        .map((l) => {
+          const list = allJobs.filter((j) => j.accountId === l.id && j.stage !== "paid");
+          return {
+            loc: l,
+            jobs: list,
+            owed: list.reduce((a, j) => a + j.amount, 0),
+            invoiceable: list.some((j) => j.stage === "completed"),
+          };
+        })
+        .filter((g) => g.jobs.length > 0)
+        .sort((a, b) => a.loc.businessName.localeCompare(b.loc.businessName)),
+    [canceledAccounts, allJobs]
+  );
 
   const accountNameById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -170,6 +198,65 @@ export default function BillingScreen() {
             </Text>
           </View>
         </View>
+
+        {stillOpen.length > 0 ? (
+          <View style={styles.openSection}>
+            <View style={styles.openHeader}>
+              <XCircle size={15} color={Colors.danger} />
+              <Text style={styles.openTitle}>Canceled accounts: still open</Text>
+            </View>
+            <Text style={styles.openHint}>
+              Mark these paid to close them out. Paid history stays as Unlinked.
+            </Text>
+            {stillOpen.map((g) => (
+              <View key={g.loc.id} style={styles.groupCard}>
+                <View style={styles.groupHeader}>
+                  <Text style={styles.groupName} numberOfLines={1}>
+                    {g.loc.businessName}
+                  </Text>
+                  {g.invoiceable ? (
+                    <Pressable
+                      onPress={() => router.push(`/invoice/${g.loc.id}`)}
+                      style={styles.invoiceBtn}
+                      testID={`invoice-canceled-${g.loc.id}`}
+                    >
+                      <Receipt size={13} color={Colors.onPrimary} strokeWidth={2.5} />
+                      <Text style={styles.invoiceBtnText}>Invoice</Text>
+                    </Pressable>
+                  ) : null}
+                  <Text style={[styles.groupTotal, { color: Colors.danger }]}>
+                    {formatMoney(g.owed)}
+                  </Text>
+                </View>
+                <Text style={styles.jobDate}>
+                  Canceled {g.loc.canceledAt ? keyToDisplay(g.loc.canceledAt) : ""}
+                </Text>
+                {g.jobs.map((j) => (
+                  <Pressable
+                    key={j.id}
+                    onPress={() => router.push(`/job/${j.id}`)}
+                    style={({ pressed }) => [styles.jobRow, pressed && { opacity: 0.7 }]}
+                    testID={`canceled-job-${j.id}`}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.jobTitle} numberOfLines={1}>
+                        {j.title}
+                      </Text>
+                      <Text style={styles.jobDate}>
+                        {j.completedDate ? `${keyToDisplay(j.completedDate)} · ` : ""}
+                        {j.invoiceNumber ? `${j.invoiceNumber} · ` : ""}Unpaid
+                      </Text>
+                    </View>
+                    <Text style={[styles.jobAmount, { color: Colors.danger }]}>
+                      {formatMoney(j.amount)}
+                    </Text>
+                    <ChevronRight size={16} color={Colors.inkMuted} />
+                  </Pressable>
+                ))}
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         <View style={styles.monthRow}>
           <Pressable onPress={() => shiftMonth(-1)} style={styles.monthBtn} testID="billing-prev-month">
@@ -375,4 +462,15 @@ const makeStyles = (Colors: ThemeColors) =>
     jobTitle: { fontSize: 13, fontWeight: "600", color: Colors.ink },
     jobDate: { fontSize: 11, color: Colors.inkMuted, marginTop: 2 },
     jobAmount: { fontSize: 13, fontWeight: "700" },
+    openSection: {
+      gap: 8,
+      padding: 12,
+      borderRadius: 18,
+      backgroundColor: "rgba(220,38,38,0.05)",
+      borderWidth: 1,
+      borderColor: "rgba(220,38,38,0.18)",
+    },
+    openHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
+    openTitle: { fontSize: 14, fontWeight: "800", color: Colors.ink },
+    openHint: { fontSize: 12, color: Colors.inkSoft, marginBottom: 2 },
   });

@@ -34,7 +34,13 @@ export const [LocationsProvider, useLocations] = createContextHook(() => {
     queryFn: loadAll,
   });
 
-  const locations: Location[] = useMemo(() => query.data ?? [], [query.data]);
+  /** Everything stored, canceled accounts included (Billing + cleanup only). */
+  const allLocations: Location[] = useMemo(() => query.data ?? [], [query.data]);
+  /** What every list shows: canceled accounts are hidden at once. */
+  const locations: Location[] = useMemo(
+    () => allLocations.filter((l) => !l.canceledAt),
+    [allLocations]
+  );
 
   const writeMutation = useMutation({
     mutationFn: async (next: Location[]) => {
@@ -50,8 +56,8 @@ export const [LocationsProvider, useLocations] = createContextHook(() => {
   // Latest committed data, so rapid successive writes never work from a stale array.
   const locationsRef = useRef<Location[]>([]);
   useEffect(() => {
-    locationsRef.current = locations;
-  }, [locations]);
+    locationsRef.current = allLocations;
+  }, [allLocations]);
 
   const write = useCallback(
     (updater: (prev: Location[]) => Location[]) => {
@@ -175,6 +181,7 @@ export const [LocationsProvider, useLocations] = createContextHook(() => {
 
   return {
     locations,
+    allLocations,
     isLoading: query.isLoading,
     addLocation,
     updateLocation,
@@ -187,6 +194,6 @@ export const [LocationsProvider, useLocations] = createContextHook(() => {
 });
 
 export function useLocationById(id: string | undefined) {
-  const { locations } = useLocations();
-  return useMemo(() => locations.find((l) => l.id === id), [locations, id]);
+  const { allLocations } = useLocations();
+  return useMemo(() => allLocations.find((l) => l.id === id), [allLocations, id]);
 }
