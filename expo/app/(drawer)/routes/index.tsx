@@ -107,7 +107,7 @@ export default function DueStopsScreen() {
           <View style={styles.headerRow}>
             <DrawerMenuButton />
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Due</Text>
+              <Text style={styles.title}>Route</Text>
               <Text style={styles.subtitle}>
                 {keyToDisplay(today)} · {stops.length} stop
                 {stops.length === 1 ? "" : "s"}

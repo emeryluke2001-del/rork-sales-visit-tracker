@@ -25,7 +25,7 @@ export default function AccountsTabLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: "Due",
+            title: "Route",
             tabBarIcon: ({ color, size }) => <RouteIcon color={color} size={size} />,
           }}
         />
