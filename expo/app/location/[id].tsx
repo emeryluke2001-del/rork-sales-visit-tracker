@@ -29,6 +29,8 @@ import { useLocationById, useLocations } from "@/providers/LocationsProvider";
 import { useJobs } from "@/providers/JobsProvider";
 import { STATUS_META } from "@/types/location";
 import { keyToDisplay } from "@/utils/serviceSchedule";
+import { showStatusPicker } from "@/components/StatusPicker";
+import * as Haptics from "expo-haptics";
 
 function formatFullDate(iso: string): string {
   const d = new Date(iso);
@@ -159,9 +161,23 @@ export default function LocationDetailScreen() {
         contentContainerStyle={styles.content}
       >
         <View style={styles.hero}>
+        <Pressable
+          onPress={() =>
+            showStatusPicker(location.status, location.businessName, (s) => {
+              if (Platform.OS !== "web") {
+                Haptics.selectionAsync().catch(() => {});
+              }
+              updateLocation(location.id, { status: s });
+            })
+          }
+          hitSlop={8}
+          style={{ alignSelf: "flex-start" }}
+          testID="detail-status-badge"
+        >
           <View style={[styles.badge, { backgroundColor: meta.bg }]}>
             <Text style={[styles.badgeText, { color: meta.color }]}>{meta.label}</Text>
           </View>
+        </Pressable>
           <Text style={styles.heroName}>{location.businessName}</Text>
           {location.contactName ? (
             <Text style={styles.heroContact}>{location.contactName}</Text>

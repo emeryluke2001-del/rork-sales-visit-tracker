@@ -23,6 +23,7 @@ import { useLocations } from "@/providers/LocationsProvider";
 import { Location, STATUS_META, VisitStatus } from "@/types/location";
 import * as Haptics from "expo-haptics";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
+import { showStatusPicker } from "@/components/StatusPicker";
 
 const FILTERS: { key: "all" | VisitStatus; label: string }[] = [
   { key: "all", label: "All" },
@@ -43,7 +44,15 @@ function formatRelative(iso?: string): string {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-function LocationCard({ item, onPress }: { item: Location; onPress: () => void }) {
+function LocationCard({
+  item,
+  onPress,
+  onStatusChange,
+}: {
+  item: Location;
+  onPress: () => void;
+  onStatusChange: (s: VisitStatus) => void;
+}) {
   const styles = makeStyles(Colors);
   const meta = STATUS_META[item.status];
   return (
@@ -64,9 +73,22 @@ function LocationCard({ item, onPress }: { item: Location; onPress: () => void }
           ) : null}
         </View>
         <View style={{ gap: 6, alignItems: "flex-end" }}>
-          <View style={[styles.badge, { backgroundColor: meta.bg }]}>
-            <Text style={[styles.badgeText, { color: meta.color }]}>{meta.label}</Text>
-          </View>
+          <Pressable
+            onPress={() =>
+              showStatusPicker(item.status, item.businessName, (s) => {
+                if (Platform.OS !== "web") {
+                  Haptics.selectionAsync().catch(() => {});
+                }
+                onStatusChange(s);
+              })
+            }
+            hitSlop={8}
+            testID={`status-badge-${item.id}`}
+          >
+            <View style={[styles.badge, { backgroundColor: meta.bg }] }>
+              <Text style={[styles.badgeText, { color: meta.color }]}>{meta.label}</Text>
+            </View>
+          </Pressable>
           {item.isAccount ? (
             <View style={[styles.badge, { backgroundColor: "rgba(52,211,153,0.16)" }]}>
               <Text style={[styles.badgeText, { color: Colors.brandText }]}>Account</Text>
@@ -108,7 +130,7 @@ function LocationCard({ item, onPress }: { item: Location; onPress: () => void }
 
 export default function LocationsScreen() {
   const styles = makeStyles(Colors);
-  const { locations, stats } = useLocations();
+  const { locations, stats, updateLocation } = useLocations();
   const [query, setQuery] = useState<string>("");
   const [filter, setFilter] = useState<"all" | VisitStatus>("all");
 
@@ -202,6 +224,7 @@ export default function LocationsScreen() {
           <LocationCard
             item={item}
             onPress={() => router.push(`/location/${item.id}`)}
+            onStatusChange={(s) => updateLocation(item.id, { status: s })}
           />
         )}
         ListEmptyComponent={
