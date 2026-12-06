@@ -7,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,7 +17,7 @@ import Colors, { type ThemeColors } from "@/constants/colors";
 import { useJobs } from "@/providers/JobsProvider";
 import { useLocations } from "@/providers/LocationsProvider";
 import { Job, JobStage, STAGE_META, STAGE_ORDER, formatMoney } from "@/types/job";
-import { todayKey, keyToDisplay } from "@/utils/serviceSchedule";
+import { todayKey, keyToDisplay, addDaysKey, parseDisplay, formatDateInputDigits } from "@/utils/serviceSchedule";
 import * as Haptics from "expo-haptics";
 import DrawerMenuButton from "@/components/DrawerMenuButton";
 import { useFeatures } from "@/hooks/useFeatures";
@@ -27,6 +28,15 @@ import { useFeatures } from "@/hooks/useFeatures";
  * work: jobs on active accounts; no Quoted stage (that is sales).
  */
 export type JobsScope = "pipeline" | "work";
+
+type RangeKey = "all" | "week" | "month" | "custom";
+
+const RANGES: { key: RangeKey; label: string }[] = [
+  { key: "all", label: "All time" },
+  { key: "week", label: "Last 7 days" },
+  { key: "month", label: "Last month" },
+  { key: "custom", label: "Custom" },
+];
 
 const WORK_STAGES: JobStage[] = STAGE_ORDER.filter((s) => s !== "quoted");
 
@@ -68,6 +78,54 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
   const FILTERS = useMemo(() => filtersFor(stages), [stages]);
   const [filter, setFilter] = useState<"all" | JobStage>("all");
 
+  // Work screen: how far back the list reaches. "Done" means the job's
+  // completed date (falls back to the paid date). All time shows everything.
+  const [range, setRange] = useState<RangeKey>("all");
+  const [customRange, setCustomRange] = useState<{ start: string; end: string } | null>(null);
+  const [rangeSheetOpen, setRangeSheetOpen] = useState<boolean>(false);
+  const [fromText, setFromText] = useState<string>("");
+  const [toText, setToText] = useState<string>("");
+  const [rangeError, setRangeError] = useState<string | null>(null);
+
+  const rangeWindow = useMemo<{ start?: string; end?: string }>(() => {
+    if (range === "week") {
+      const today = todayKey();
+      return { start: addDaysKey(today, -6) ?? today, end: today };
+    }
+    if (range === "month") {
+      const today = todayKey();
+      return { start: addDaysKey(today, -29) ?? today, end: today };
+    }
+    if (range === "custom" && customRange) return customRange;
+    return {};
+  }, [range, customRange]);
+
+  const openRangeSheet = () => {
+    const from = customRange?.start ? keyToDisplay(customRange.start) : "";
+    const to = customRange?.end ? keyToDisplay(customRange.end) : "";
+    setFromText(from);
+    setToText(to);
+    setRangeError(null);
+    setRangeSheetOpen(true);
+  };
+
+  const applyCustomRange = () => {
+    const start = parseDisplay(fromText);
+    const end = parseDisplay(toText);
+    if (!start || !end) {
+      setRangeError("Enter both dates as MM/DD/YYYY");
+      return;
+    }
+    if (start > end) {
+      setRangeError("From date must be on or before To date");
+      return;
+    }
+    setRangeError(null);
+    setCustomRange({ start, end });
+    setRange("custom");
+    setRangeSheetOpen(false);
+  };
+
   const jobs = useMemo(() => {
     const canceled = new Set(allLocations.filter((l) => l.canceledAt).map((l) => l.id));
     const activeAccounts = new Set(locations.filter((l) => l.isAccount).map((l) => l.id));
@@ -80,6 +138,17 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
       return accountsOn ? !j.presetId : true;
     });
   }, [allJobs, allLocations, locations, scope, accountsOn]);
+
+  // Date range (Work only): keep jobs whose done date falls in the window.
+  const rangedJobs = useMemo(() => {
+    if (scope !== "work" || range === "all") return jobs;
+    const { start, end } = rangeWindow;
+    if (!start || !end) return jobs;
+    return jobs.filter((j) => {
+      const doneKey = j.completedDate ?? j.paidDate;
+      return !!doneKey && doneKey >= start && doneKey <= end;
+    });
+  }, [jobs, scope, range, rangeWindow]);
   // Stage picker replaces the native Alert (which could not be styled).
   const [stageTarget, setStageTarget] = useState<Job | null>(null);
 
@@ -90,11 +159,11 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
   }, [locations]);
 
   const visible = useMemo(() => {
-    const filtered = jobs.filter((j) => filter === "all" || j.stage === filter);
+    const filtered = rangedJobs.filter((j) => filter === "all" || j.stage === filter);
     const open = filtered.filter((j) => j.stage !== "paid");
     const paid = filtered.filter((j) => j.stage === "paid");
     return [...open, ...paid];
-  }, [jobs, filter]);
+  }, [rangedJobs, filter]);
 
   const haptic = () => {
     if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
@@ -128,8 +197,8 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
   };
 
   const outstanding = useMemo(
-    () => jobs.filter((j) => j.stage === "completed").reduce((a, j) => a + j.amount, 0),
-    [jobs]
+    () => rangedJobs.filter((j) => j.stage === "completed").reduce((a, j) => a + j.amount, 0),
+    [rangedJobs]
   );
 
   return (
@@ -140,7 +209,9 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.hello}>{scope === "work" ? "Work" : "Pipeline"}</Text>
             <Text style={styles.subhello}>
-              {jobs.length} job{jobs.length === 1 ? "" : "s"} · {formatMoney(outstanding)} outstanding
+              {range === "all"
+                ? `${rangedJobs.length} job${rangedJobs.length === 1 ? "" : "s"} · ${formatMoney(outstanding)} outstanding`
+                : `${rangedJobs.length} done · ${formatMoney(outstanding)} outstanding`}
             </Text>
           </View>
         </View>
@@ -185,6 +256,43 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
           }}
         />
       </View>
+
+      {/* Work only: date range of the work shown. */}
+      {scope === "work" ? (
+        <View style={styles.filterRow}>
+          <FlatList
+            horizontal
+            data={RANGES}
+            keyExtractor={(i) => i.key}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingRight: 16 }}
+            renderItem={({ item }) => {
+              const active =
+                range === item.key || (item.key === "custom" && range === "custom");
+              return (
+                <Pressable
+                  onPress={() => {
+                    haptic();
+                    if (item.key === "custom") {
+                      openRangeSheet();
+                    } else {
+                      setRange(item.key);
+                    }
+                  }}
+                  style={[styles.chip, active && styles.chipActive]}
+                  testID={`range-${item.key}`}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {item.key === "custom" && range === "custom" && customRange
+                      ? `${keyToDisplay(customRange.start)}–${keyToDisplay(customRange.end)}`
+                      : item.label}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
+        </View>
+      ) : null}
 
       <FlatList
         data={visible}
@@ -249,17 +357,21 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
               <Briefcase size={28} color={Colors.navy} />
             </View>
             <Text style={styles.emptyTitle}>
-              {jobs.length === 0
-                ? scope === "work"
-                  ? "No work logged yet"
-                  : "No deals yet"
+              {rangedJobs.length === 0
+                ? range === "all"
+                  ? scope === "work"
+                    ? "No work logged yet"
+                    : "No deals yet"
+                  : "No work in this range"
                 : "Nothing in this stage"}
             </Text>
             <Text style={styles.emptyText}>
-              {jobs.length === 0
-                ? scope === "work"
-                  ? "Work logged on your customers shows up here. Tap + to add a job."
-                  : "Tap + to add a quote or job. Link it to a lead or account to track income."
+              {rangedJobs.length === 0
+                ? range === "all"
+                  ? scope === "work"
+                    ? "Work logged on your customers shows up here. Tap + to add a job."
+                    : "Tap + to add a quote or job. Link it to a lead or account to track income."
+                  : "Try a wider date range."
                 : "Try a different stage filter."}
             </Text>
           </View>
@@ -300,6 +412,73 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
             })}
             <Pressable onPress={() => setStageTarget(null)} style={styles.pickerCancel}>
               <Text style={styles.pickerCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* Custom date range sheet (Work). */}
+      <Modal
+        visible={rangeSheetOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRangeSheetOpen(false)}
+      >
+        <Pressable style={styles.pickerOverlay} onPress={() => setRangeSheetOpen(false)}>
+          <View style={styles.pickerContent}>
+            <Text style={styles.pickerTitle}>Custom range</Text>
+            <Text style={styles.pickerSub}>
+              Shows work completed between these dates.
+            </Text>
+            <View style={styles.rangeInputsRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rangeLabel}>From</Text>
+                <TextInput
+                  value={fromText}
+                  onChangeText={(t) => {
+                    setFromText(formatDateInputDigits(t));
+                    if (rangeError) setRangeError(null);
+                  }}
+                  placeholder="MM/DD/YYYY"
+                  placeholderTextColor={Colors.inkMuted}
+                  keyboardType="number-pad"
+                  style={styles.rangeInput}
+                  testID="range-from"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rangeLabel}>To</Text>
+                <TextInput
+                  value={toText}
+                  onChangeText={(t) => {
+                    setToText(formatDateInputDigits(t));
+                    if (rangeError) setRangeError(null);
+                  }}
+                  placeholder="MM/DD/YYYY"
+                  placeholderTextColor={Colors.inkMuted}
+                  keyboardType="number-pad"
+                  style={styles.rangeInput}
+                  testID="range-to"
+                />
+              </View>
+            </View>
+            {rangeError ? <Text style={styles.rangeError}>{rangeError}</Text> : null}
+            <Pressable
+              onPress={applyCustomRange}
+              style={styles.rangeApply}
+              testID="range-apply"
+            >
+              <Text style={styles.rangeApplyText}>Apply</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setRange("all");
+                setRangeSheetOpen(false);
+              }}
+              style={styles.pickerCancel}
+              testID="range-clear"
+            >
+              <Text style={styles.pickerCancelText}>Back to all time</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -445,4 +624,36 @@ const makeStyles = (Colors: ThemeColors) =>
     marginTop: 8,
   },
   pickerCancelText: { fontSize: 14, fontWeight: "700", color: Colors.danger },
+  rangeInputsRow: { flexDirection: "row", gap: 10, marginTop: 6 },
+  rangeLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: Colors.inkMuted,
+    letterSpacing: 1,
+    marginBottom: 6,
+  },
+  rangeInput: {
+    backgroundColor: Colors.cream,
+    borderWidth: 1,
+    borderColor: Colors.line,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: Colors.ink,
+  },
+  rangeError: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.danger,
+    marginTop: 8,
+  },
+  rangeApply: {
+    backgroundColor: Colors.primary,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: "center",
+    marginTop: 12,
+  },
+  rangeApplyText: { color: Colors.onPrimary, fontSize: 15, fontWeight: "800" },
   });
