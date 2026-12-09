@@ -13,7 +13,7 @@ import { Check, Plus } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { STATUS_META, VisitStatus, Location, ServiceFrequency } from "@/types/location";
 import { usePresets } from "@/providers/PresetsProvider";
-import { parseMoneyInput, moneyInputError } from "@/utils/money";
+import { parseMoneyInput, moneyInvalidMessage } from "@/utils/money";
 
 export type LocationFormValue = Omit<Location, "id" | "createdAt" | "updatedAt" | "visits">;
 
@@ -90,7 +90,7 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
       if (t === "") continue;
       const v = parseMoneyInput(t);
       if (v === null) {
-        pErrors[p.id] = moneyInputError(t) ?? "Dollars only, e.g. 42.50";
+        pErrors[p.id] = moneyInvalidMessage(t);
         badPrice = true;
       } else if (v > 0) {
         // Zero is no price: skip it so no 0 override is saved.
@@ -140,7 +140,7 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
     if (t !== "") {
       const v = parseMoneyInput(t);
       if (v === null) {
-        setNewServiceError(moneyInputError(t) ?? "Dollars only, e.g. 42.50");
+        setNewServiceError(moneyInvalidMessage(t));
         return;
       }
       price = v;

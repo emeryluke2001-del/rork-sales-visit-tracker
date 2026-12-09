@@ -112,7 +112,7 @@ export default function AccountDetailScreen() {
     const openJobs = jobs.filter((j) => OPEN_STAGES.has(j.stage));
     const unpaid = jobs.filter((j) => j.stage === "completed");
     const lines: string[] = [
-      `${location.businessName} will disappear from Customers, Due and every list right away.`,
+      `${location.businessName} will be permanently deleted once it has no unpaid jobs. This can't be undone.`,
     ];
     if (openJobs.length > 0) {
       lines.push(
@@ -130,7 +130,7 @@ export default function AccountDetailScreen() {
     Alert.alert("Cancel this account?", lines.join("\n\n"), [
       { text: "Keep account", style: "cancel" },
       {
-        text: openJobs.length > 0 ? `Cancel & delete ${openJobs.length}` : "Cancel account",
+        text: "Cancel & Delete",
         style: "destructive",
         onPress: () => {
           if (openJobs.length > 0) deleteJobs(openJobs.map((j) => j.id));

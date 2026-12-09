@@ -39,7 +39,7 @@ import {
   parseDisplay,
   formatDateInputDigits,
 } from "@/utils/serviceSchedule";
-import { parseMoneyInput, moneyInputError } from "@/utils/money";
+import { parseMoneyInput, moneyInvalidMessage } from "@/utils/money";
 import {
   buildInvoiceHtml,
   buildInvoiceText,
@@ -218,7 +218,7 @@ export default function InvoiceScreen() {
     if (val === null) {
       setAmountErrors((prev) => ({
         ...prev,
-        [id]: moneyInputError(draft) ?? "Dollars only, e.g. 42.50",
+        [id]: moneyInvalidMessage(draft),
       }));
       return;
     }
@@ -264,7 +264,7 @@ export default function InvoiceScreen() {
         continue;
       }
       if (parseMoneyInput(d) === null) {
-        errs[j.id] = moneyInputError(d) ?? "Dollars only, e.g. 42.50";
+        errs[j.id] = moneyInvalidMessage(d);
         ok = false;
       } else {
         errs[j.id] = undefined;

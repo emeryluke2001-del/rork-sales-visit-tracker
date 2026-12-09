@@ -10,11 +10,20 @@ const MONEY_MAX_LABEL = "9,999,999.99";
 export function moneyInputError(text: string): string | null {
   const t = text.trim().replace(/^\$/, "");
   if (t === "") return null;
-  if (/^\d{8,}(\.\d{0,2})?$/.test(t)) {
-    return `Enter an amount up to ${MONEY_MAX_LABEL}`;
+  if (/^\d{8,}(\.\d{0,2})?$/.test(t) || parseMoneyInput(text) === null) {
+    if (/^\d{8,}(\.\d{0,2})?$/.test(t)) return `Max is $${MONEY_MAX_LABEL}`;
+    return "Dollars only, e.g. 42.50";
   }
-  if (parseMoneyInput(text) === null) return "Dollars only, e.g. 42.50";
   return null;
+}
+
+/**
+ * Message for an amount already known to be invalid (parse failed and the
+ * text isn't blank). Callers use this so every screen shows moneyInputError's
+ * wording instead of keeping its own copy.
+ */
+export function moneyInvalidMessage(text: string): string {
+  return moneyInputError(text) ?? "Dollars only, e.g. 42.50";
 }
 
 /**

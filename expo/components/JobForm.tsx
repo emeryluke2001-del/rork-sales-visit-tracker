@@ -21,7 +21,7 @@ import {
   parseDisplay,
   formatDateInputDigits,
 } from "@/utils/serviceSchedule";
-import { parseMoneyInput, moneyInputError } from "@/utils/money";
+import { parseMoneyInput, moneyInvalidMessage } from "@/utils/money";
 
 export type JobFormValue = Omit<Job, "id" | "createdAt" | "updatedAt">;
 
@@ -99,7 +99,7 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
     const amtText = amountText.trim();
     const amount = amtText === "" ? 0 : parseMoneyInput(amtText);
     if (amount === null) {
-      setAmountError(moneyInputError(amtText) ?? "Dollars only, e.g. 42.50");
+      setAmountError(moneyInvalidMessage(amtText));
       bad = true;
     }
     setDateErrors(errs);

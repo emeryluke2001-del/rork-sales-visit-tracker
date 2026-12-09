@@ -50,6 +50,19 @@ function shortMonth(d: Date): string {
   return d.toLocaleDateString("en-US", { month: "short" });
 }
 
+/** Compact chart label: 950, 1.2k, 10k, 1.5M — never "10.0k". */
+function chartAxisLabel(v: number): string {
+  if (v >= 1_000_000) {
+    const m = v / 1_000_000;
+    return `${m >= 10 ? Math.round(m) : Math.round(m * 10) / 10}M`;
+  }
+  if (v >= 1000) {
+    const k = v / 1000;
+    return `${k >= 10 ? Math.round(k) : Math.round(k * 10) / 10}k`;
+  }
+  return `${Math.round(v)}`;
+}
+
 interface DayRow {
   key: string;
   visits: number;
@@ -263,7 +276,7 @@ export default function InsightsScreen() {
               return (
                 <View key={i} style={styles.barCol}>
                   <Text style={styles.barValue}>
-                    {m.total >= 1000 ? `${(m.total / 1000).toFixed(1)}k` : m.total > 0 ? Math.round(m.total) : ""}
+                    {m.total > 0 ? chartAxisLabel(m.total) : ""}
                   </Text>
                   <View
                     style={[

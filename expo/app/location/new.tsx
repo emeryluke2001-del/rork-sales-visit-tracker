@@ -1,5 +1,5 @@
 import React from "react";
-import { useLocalSearchParams, router } from "expo-router";
+import { Stack, useLocalSearchParams, router } from "expo-router";
 import LocationForm from "@/components/LocationForm";
 import { useLocations } from "@/providers/LocationsProvider";
 
@@ -9,7 +9,9 @@ export default function NewLocationScreen() {
   const asAccount = account === "1";
 
   return (
-    <LocationForm
+    <>
+      <Stack.Screen options={{ title: asAccount ? "New Account" : "New Location" }} />
+      <LocationForm
       submitLabel={asAccount ? "Add Account" : "Add Location"}
       showFirstVisit
       isAccount={asAccount}
@@ -23,5 +25,6 @@ export default function NewLocationScreen() {
         router.back();
       }}
     />
+    </>
   );
 }

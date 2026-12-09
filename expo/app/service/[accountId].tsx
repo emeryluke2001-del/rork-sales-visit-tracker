@@ -21,7 +21,7 @@ import { useJobs } from "@/providers/JobsProvider";
 import { usePresets } from "@/providers/PresetsProvider";
 import { useSettings } from "@/providers/SettingsProvider";
 import { todayKey } from "@/utils/serviceSchedule";
-import { parseMoneyInput } from "@/utils/money";
+import { parseMoneyInput, moneyInvalidMessage } from "@/utils/money";
 
 interface Snack {
   ids: string[];
@@ -127,7 +127,7 @@ export default function LogServiceScreen() {
         delete next[p.id];
         return next;
       });
-      showSnack([], `Enter a valid amount for ${p.name}, e.g. 42.50`);
+      showSnack([], `Enter a valid amount for ${p.name} — ${moneyInvalidMessage(draft.trim())}`);
       return;
     }
     if (!hasPrice(p)) {
@@ -179,7 +179,7 @@ export default function LogServiceScreen() {
           delete next[p.id];
           return next;
         });
-        showSnack([], `Enter a valid amount for ${p.name}, e.g. 42.50`);
+        showSnack([], `Enter a valid amount for ${p.name} — ${moneyInvalidMessage(draft.trim())}`);
         return;
       }
     }
@@ -324,17 +324,19 @@ export default function LogServiceScreen() {
                 <Text style={styles.snackText} numberOfLines={1}>
                   {snack.text}
                 </Text>
-                <View style={styles.snackActions}>
-                  {snack.ids.length === 1 ? (
-                    <Pressable onPress={snackEdit} hitSlop={8} testID="snack-edit">
-                      <Pencil size={17} color={Colors.onPrimary} />
-                    </Pressable>
+                  {snack.ids.length > 0 ? (
+                    <View style={styles.snackActions}>
+                      {snack.ids.length === 1 ? (
+                        <Pressable onPress={snackEdit} hitSlop={8} testID="snack-edit">
+                          <Pencil size={17} color={Colors.onPrimary} />
+                        </Pressable>
+                      ) : null}
+                      <Pressable onPress={undo} hitSlop={8} style={styles.snackUndo} testID="snack-undo">
+                        <Undo2 size={17} color={Colors.onPrimary} />
+                        <Text style={styles.snackUndoText}>Undo</Text>
+                      </Pressable>
+                    </View>
                   ) : null}
-                  <Pressable onPress={undo} hitSlop={8} style={styles.snackUndo} testID="snack-undo">
-                    <Undo2 size={17} color={Colors.onPrimary} />
-                    <Text style={styles.snackUndoText}>Undo</Text>
-                  </Pressable>
-                </View>
               </View>
             ) : null}
           </View>

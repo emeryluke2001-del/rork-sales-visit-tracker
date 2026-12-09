@@ -151,7 +151,7 @@ export default function SettingsScreen() {
     mode === "sales"
       ? "Leads, pipeline, insights, notes and export."
       : mode === "routes"
-        ? "Due, customers, work and billing for active accounts."
+        ? "Route, customers, work and billing for active accounts."
         : "Both workspaces. Switch with the pill in the header; the app opens where you left off.";
 
   return (
