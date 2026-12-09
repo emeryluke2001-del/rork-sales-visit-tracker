@@ -201,7 +201,7 @@ export default function AccountDetailScreen() {
           </View>
         </View>
 
-        {(location.address || location.contactPhone || location.contactEmail) && (
+        {(location.address || location.contactPhone || location.contactEmail || location.notes) ? (
           <View style={styles.card}>
             {location.address ? (
               <Pressable style={styles.detailRow} onPress={openMaps}>
@@ -228,7 +228,7 @@ export default function AccountDetailScreen() {
               </View>
             ) : null}
           </View>
-        )}
+        ) : null}
 
         {serviceOn ? (
           <View style={styles.card}>

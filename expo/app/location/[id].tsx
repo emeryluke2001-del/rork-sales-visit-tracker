@@ -277,7 +277,7 @@ export default function LocationDetailScreen() {
           />
         </View>
 
-        {(location.address || location.contactPhone || location.contactEmail) && (
+        {(location.address || location.contactPhone || location.contactEmail) ? (
           <View style={styles.card}>
             {location.address ? (
               <Pressable style={styles.detailRow} onPress={openMaps}>
@@ -298,7 +298,7 @@ export default function LocationDetailScreen() {
               </Pressable>
             ) : null}
           </View>
-        )}
+        ) : null}
 
         {location.notes ? (
           <View style={styles.card}>
