@@ -129,7 +129,6 @@ export default function SettingsScreen() {
     addPreset,
     updatePreset,
     deletePreset,
-    addStarterSet,
   } = usePresets();
 
   const mode: BusinessMode = settings?.businessMode ?? "sales";
@@ -204,7 +203,7 @@ export default function SettingsScreen() {
             <TextInput
               value={settings?.myBusinessName ?? ""}
               onChangeText={(t) => updateSettings({ myBusinessName: t })}
-              placeholder="e.g. Smith Lawn Care"
+              placeholder="e.g. Your business name"
               placeholderTextColor={Colors.inkMuted}
               style={[styles.input, { color: Colors.ink }]}
               testID="input-banner-business-name"
@@ -263,7 +262,7 @@ export default function SettingsScreen() {
               <TextInput
                 value={settings?.myBusinessName ?? ""}
                 onChangeText={(t) => updateSettings({ myBusinessName: t })}
-                placeholder="e.g. Smith Lawn Care"
+                placeholder="e.g. Your business name"
                 placeholderTextColor={Colors.inkMuted}
                 style={[styles.input, { color: Colors.ink }]}
                 testID="input-my-business-name"
@@ -305,10 +304,18 @@ export default function SettingsScreen() {
             <Text style={[styles.sectionTitle, { color: Colors.inkSoft }]}>Services</Text>
             <View style={[styles.card, { backgroundColor: Colors.paper, borderColor: Colors.line }]}>
               {sorted.length === 0 ? (
-                <Pressable onPress={addStarterSet} style={styles.starterBtn} testID="add-starter-set">
+                <Pressable
+                  onPress={() =>
+                    // Starts blank (shown as the placeholder): name your first
+                    // service — there are no suggested services.
+                    addPreset({ name: "", defaultPrice: 0 })
+                  }
+                  style={styles.starterBtn}
+                  testID="add-preset"
+                >
                   <Plus size={16} color={Colors.brandText} />
                   <Text style={[styles.starterText, { color: Colors.brandText }]}>
-                    Add lawn-care starter set (Mowed, Edged, Leaf cleanup)
+                    Add a service
                   </Text>
                 </Pressable>
               ) : (

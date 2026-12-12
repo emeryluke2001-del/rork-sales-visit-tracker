@@ -11,7 +11,7 @@ import {
   View,
   FlatList,
 } from "react-native";
-import { Check, ChevronDown } from "lucide-react-native";
+import { Check, ChevronDown, Plus } from "lucide-react-native";
 import Colors, { type ThemeColors } from "@/constants/colors";
 import { useLocations } from "@/providers/LocationsProvider";
 import { Job, JobStage, STAGE_META, STAGE_ORDER } from "@/types/job";
@@ -33,7 +33,7 @@ interface Props {
 
 export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const styles = makeStyles(Colors);
-  const { locations, allLocations } = useLocations();
+  const { locations, allLocations, addLocation } = useLocations();
   const accounts = useMemo(() => locations.filter((l) => l.isAccount), [locations]);
 
   const [accountId, setAccountId] = useState<string | undefined>(initial?.accountId);
@@ -61,6 +61,13 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const [amountError, setAmountError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string>(initial?.notes ?? "");
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
+  // Inline new-account fields, so a job can be logged for a brand-new
+  // customer right here instead of detouring through Customers first.
+  const [newAccountOpen, setNewAccountOpen] = useState<boolean>(false);
+  const [naName, setNaName] = useState<string>("");
+  const [naAddress, setNaAddress] = useState<string>("");
+  const [naContact, setNaContact] = useState<string>("");
+  const [naPhone, setNaPhone] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [titleError, setTitleError] = useState<string | null>(null);
 
@@ -85,15 +92,15 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
     const pText = stage === "paid" ? paidDisplay.trim() : "";
     const paidKey = pText ? parseDisplay(pText) ?? "" : "";
     if (sText && !scheduledKey) {
-      errs.scheduled = "Enter a valid date as MM/DD/YYYY";
+      errs.scheduled = "Enter a valid date as MM/DD/YY or MM/DD/YYYY";
       bad = true;
     }
     if (cText && !completedKey) {
-      errs.completed = "Enter a valid date as MM/DD/YYYY";
+      errs.completed = "Enter a valid date as MM/DD/YY or MM/DD/YYYY";
       bad = true;
     }
     if (pText && !paidKey) {
-      errs.paid = "Enter a valid date as MM/DD/YYYY";
+      errs.paid = "Enter a valid date as MM/DD/YY or MM/DD/YYYY";
       bad = true;
     }
     const amtText = amountText.trim();
@@ -105,8 +112,27 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
     setDateErrors(errs);
     if (bad) return;
     setSubmitting(true);
+    // Creating the account inline first, then linking the job to it. The
+    // name is optional (contact, then address, then a plain label).
+    let linkedAccountId = accountId;
+    if (newAccountOpen) {
+      const created = addLocation({
+        businessName:
+          naName.trim() || naContact.trim() || naAddress.trim() || "Unnamed account",
+        address: naAddress.trim(),
+        contactName: naContact.trim(),
+        contactPhone: naPhone.trim(),
+        contactEmail: "",
+        notes: "",
+        tags: [],
+        status: "active",
+        isAccount: true,
+        accountSince: new Date().toISOString(),
+      });
+      linkedAccountId = created.id;
+    }
     onSubmit({
-      accountId,
+      accountId: linkedAccountId,
       title: title.trim(),
       description: description.trim(),
       amount: amount as number,
@@ -126,7 +152,16 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const pickAccount = (id: string | undefined) => {
     setAccountId(id);
     setPickerOpen(false);
+    if (id !== undefined) setNewAccountOpen(false);
   };
+
+  const openNewAccount = () => {
+    setPickerOpen(false);
+    setNewAccountOpen(true);
+  };
+
+  const newAccountLabel =
+    naName.trim() || naContact.trim() || naAddress.trim() || "Unnamed account";
 
   return (
     <KeyboardAvoidingView
@@ -145,11 +180,71 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
             style={[styles.input, styles.pickerInput]}
             testID="job-account-picker"
           >
-            <Text style={[styles.pickerText, !account && { color: Colors.inkMuted }]} numberOfLines={1}>
-              {account ? account.businessName : accounts.length === 0 ? "No accounts yet — add one in Accounts" : "Choose an account"}
+            <Text style={[styles.pickerText, !account && !newAccountOpen && { color: Colors.inkMuted }]} numberOfLines={1}>
+              {account
+                ? account.businessName
+                : newAccountOpen
+                  ? `New account: ${newAccountLabel}`
+                  : accounts.length === 0
+                    ? "No accounts yet — tap to add one"
+                    : "Choose an account"}
             </Text>
             <ChevronDown size={16} color={Colors.inkMuted} />
           </Pressable>
+          {newAccountOpen ? (
+            <View style={styles.newAccountBox}>
+              <Text style={styles.newAccountTitle}>New account</Text>
+              <Text style={styles.newAccountHint}>
+                Only what you know — the name can stay blank and be added later.
+              </Text>
+              <TextInput
+                value={naName}
+                onChangeText={setNaName}
+                placeholder="Business or customer name (optional)"
+                placeholderTextColor={Colors.inkMuted}
+                style={styles.input}
+                testID="input-new-account-name"
+              />
+              <TextInput
+                value={naAddress}
+                onChangeText={setNaAddress}
+                placeholder="Address (optional)"
+                placeholderTextColor={Colors.inkMuted}
+                style={styles.input}
+                testID="input-new-account-address"
+              />
+              <TextInput
+                value={naContact}
+                onChangeText={setNaContact}
+                placeholder="Contact name (optional)"
+                placeholderTextColor={Colors.inkMuted}
+                style={styles.input}
+                testID="input-new-account-contact"
+              />
+              <TextInput
+                value={naPhone}
+                onChangeText={setNaPhone}
+                placeholder="Phone (optional)"
+                placeholderTextColor={Colors.inkMuted}
+                style={styles.input}
+                keyboardType="phone-pad"
+                testID="input-new-account-phone"
+              />
+              <Pressable
+                onPress={() => {
+                  setNewAccountOpen(false);
+                  setNaName("");
+                  setNaAddress("");
+                  setNaContact("");
+                  setNaPhone("");
+                }}
+                hitSlop={8}
+                testID="cancel-new-account"
+              >
+                <Text style={styles.newAccountCancel}>Cancel new account</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.field}>
@@ -331,7 +426,7 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
                 keyExtractor={(a) => a.id}
                 ListEmptyComponent={
                   <Text style={styles.modalEmpty}>
-                    No accounts yet. Add one from the Accounts tab.
+                    No accounts yet. Add one below, or from the Accounts tab.
                   </Text>
                 }
                 renderItem={({ item }) => (
@@ -353,6 +448,10 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
                   </Pressable>
                 )}
               />
+              <Pressable onPress={openNewAccount} style={styles.modalNewAccount} testID="pick-new-account">
+                <Plus size={16} color={Colors.brandText} />
+                <Text style={styles.modalNewAccountText}>New account</Text>
+              </Pressable>
               {accountId ? (
                 <Pressable onPress={() => pickAccount(undefined)} style={styles.modalClear}>
                   <Text style={styles.modalClearText}>Clear linked account</Text>
@@ -460,6 +559,12 @@ const makeStyles = (Colors: ThemeColors) =>
   modalRowTitle: { fontSize: 15, fontWeight: "600", color: Colors.ink },
   modalRowSub: { fontSize: 12, color: Colors.inkSoft, marginTop: 2 },
   modalEmpty: { fontSize: 14, color: Colors.inkSoft, paddingVertical: 12, lineHeight: 20 },
+  newAccountBox: { marginTop: 10, borderWidth: 1, borderColor: Colors.line, borderRadius: 12, padding: 12, gap: 8, backgroundColor: Colors.paper },
+  newAccountTitle: { fontSize: 15, fontWeight: "700", color: Colors.ink },
+  newAccountHint: { fontSize: 12, color: Colors.inkMuted },
+  newAccountCancel: { fontSize: 13, fontWeight: "600", color: Colors.danger, paddingTop: 4 },
+  modalNewAccount: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 14, borderTopWidth: 1, borderTopColor: Colors.line, marginTop: 8 },
+  modalNewAccountText: { fontSize: 14, fontWeight: "700", color: Colors.brandText },
   modalClear: { alignItems: "center", paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.line, marginTop: 8 },
   modalClearText: { fontSize: 13, color: Colors.danger, fontWeight: "600" },
   });

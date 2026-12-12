@@ -234,7 +234,7 @@ export default function LogServiceScreen() {
 
           {presets.length === 0 ? (
             <Text style={styles.hint}>
-              No services yet. Add services in Settings — try the lawn-care starter set.
+              No services yet. Add your services in Settings.
             </Text>
           ) : (
             <>

@@ -108,23 +108,6 @@ export const [PresetsProvider, usePresets] = createContextHook(() => {
     write(() => []);
   }, [write]);
 
-  const addStarterSet = useCallback(() => {
-    const starters: { name: string; defaultPrice: number; estimatedMinutes: number }[] = [
-      { name: "Mowed", defaultPrice: 40, estimatedMinutes: 30 },
-      { name: "Edged", defaultPrice: 25, estimatedMinutes: 15 },
-      { name: "Leaf cleanup", defaultPrice: 60, estimatedMinutes: 45 },
-    ];
-    write((prev) => {
-      const base = prev.length;
-      const created = starters.map((s, i) => ({
-        ...s,
-        color: PRESET_COLORS[(base + i) % PRESET_COLORS.length],
-        id: uid(),
-        sortOrder: base + i,
-      }));
-      return [...prev, ...created];
-    });
-  }, [write]);
 
   return {
     presets,
@@ -133,6 +116,5 @@ export const [PresetsProvider, usePresets] = createContextHook(() => {
     updatePreset,
     deletePreset,
     deleteAllPresets,
-    addStarterSet,
   };
 });

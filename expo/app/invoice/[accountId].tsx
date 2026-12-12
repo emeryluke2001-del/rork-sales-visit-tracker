@@ -190,7 +190,7 @@ export default function InvoiceScreen() {
       setDateError(null);
       setDateText("");
     } else {
-      setDateError("Enter a valid date as MM/DD/YYYY");
+      setDateError("Enter a valid date as MM/DD/YY or MM/DD/YYYY");
     }
   };
 
@@ -245,7 +245,7 @@ export default function InvoiceScreen() {
     let ok = true;
     const t = dateText.trim();
     if (t && !parseDisplay(t)) {
-      setDateError("Enter a valid date as MM/DD/YYYY");
+      setDateError("Enter a valid date as MM/DD/YY or MM/DD/YYYY");
       ok = false;
     } else {
       setDateError(null);

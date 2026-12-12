@@ -53,7 +53,6 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
   );
   const [firstVisitNote, setFirstVisitNote] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [nameError, setNameError] = useState<string | null>(null);
   // Per-account service prices, set right on this form. Blank = no price yet.
   const [priceText, setPriceText] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -73,14 +72,13 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
     [presets]
   );
 
-  const valid = businessName.trim().length > 0;
-
   const handleSubmit = () => {
     if (submitting) return;
-    if (!valid) {
-      setNameError("Name is required");
-      return;
-    }
+    // The name is optional: you may not know it yet but still want the work
+    // tracked. Fall back to the contact, then the address, then a plain
+    // label so lists never show a blank row. It can be renamed any time.
+    const displayName =
+      businessName.trim() || contactName.trim() || address.trim() || "Unnamed account";
     // Validate the per-account prices; an invalid one blocks the submit.
     const overrides: Record<string, number> = {};
     const pErrors: Record<string, string | undefined> = {};
@@ -102,7 +100,7 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
     setSubmitting(true);
     const n = parseInt(nDaysText.replace(/[^0-9]/g, ""), 10);
     onSubmit({
-      businessName: businessName.trim(),
+      businessName: displayName,
       address: address.trim(),
       contactName: contactName.trim(),
       contactPhone: contactPhone.trim(),
@@ -168,19 +166,15 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Field label="Business or customer name" required>
+        <Field label="Business or customer name" hint="Optional — add it later once you know it">
           <TextInput
             value={businessName}
-            onChangeText={(t) => {
-              setBusinessName(t);
-              if (nameError) setNameError(null);
-            }}
-            placeholder="Acme Coffee Roasters — or Jane Smith"
+            onChangeText={setBusinessName}
+            placeholder="Leave blank if you don't know yet"
             placeholderTextColor={Colors.inkMuted}
-            style={[styles.input, nameError ? styles.inputError : null]}
+            style={styles.input}
             testID="input-businessName"
           />
-          {nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
         </Field>
 
         <Field label="Address">
@@ -360,7 +354,7 @@ export default function LocationForm({ initial, onSubmit, submitLabel, showFirst
                     setNewServiceName(t);
                     if (newServiceError) setNewServiceError(null);
                   }}
-                  placeholder="Service name (e.g. Lawn mow)"
+                  placeholder="Service name"
                   placeholderTextColor={Colors.inkMuted}
                   style={styles.input}
                   testID="input-new-service-name"

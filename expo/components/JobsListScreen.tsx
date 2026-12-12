@@ -113,7 +113,7 @@ export default function JobsListScreen({ scope }: { scope: JobsScope }) {
     const start = parseDisplay(fromText);
     const end = parseDisplay(toText);
     if (!start || !end) {
-      setRangeError("Enter both dates as MM/DD/YYYY");
+      setRangeError("Enter both dates as MM/DD/YY or MM/DD/YYYY");
       return;
     }
     if (start > end) {

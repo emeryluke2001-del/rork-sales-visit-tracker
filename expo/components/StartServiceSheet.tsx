@@ -108,7 +108,7 @@ export default function StartServiceSheet({
     const amount = parseMoneyInput(price) ?? 0;
     const startKey = parseDisplay(start);
     if (!startKey) {
-      setError("Start date must be a real date, MM/DD/YYYY.");
+      setError("Start date must be a real date, MM/DD/YY or MM/DD/YYYY.");
       return;
     }
 

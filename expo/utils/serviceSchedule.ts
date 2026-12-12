@@ -52,14 +52,22 @@ export function keyToFileDate(key: string): string {
 
 /**
  * Parses typed MM/DD/YYYY text (any non-digit separators) into a local key.
+ * An abbreviated 2-digit year is accepted too (12/15/26 → 2026-12-15;
+ * 00–69 → 2000s, 70–99 → 1900s). Display stays MM/DD/YYYY everywhere.
  * Rejects impossible dates (13/40/2026, 02/30/2026) instead of rolling over.
  */
 export function parseDisplay(text: string): string | null {
-  const m = text.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  const m = text.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/);
   if (!m) return null;
   const month = Number(m[1]);
   const day = Number(m[2]);
-  const year = Number(m[3]);
+  const yearPart = m[3];
+  const year =
+    yearPart.length === 2
+      ? Number(yearPart) <= 69
+        ? 2000 + Number(yearPart)
+        : 1900 + Number(yearPart)
+      : Number(yearPart);
   if (month < 1 || month > 12 || day < 1) return null;
   const d = new Date(year, month - 1, day);
   if (
