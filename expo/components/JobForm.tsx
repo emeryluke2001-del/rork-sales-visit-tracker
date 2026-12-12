@@ -152,11 +152,23 @@ export default function JobForm({ initial, onSubmit, submitLabel }: Props) {
   const pickAccount = (id: string | undefined) => {
     setAccountId(id);
     setPickerOpen(false);
-    if (id !== undefined) setNewAccountOpen(false);
+    if (id !== undefined) {
+      // Picking a real account replaces the inline new-account path, whose
+      // typed values are discarded so they can't resurface later.
+      setNewAccountOpen(false);
+      setNaName("");
+      setNaAddress("");
+      setNaContact("");
+      setNaPhone("");
+    }
   };
 
   const openNewAccount = () => {
     setPickerOpen(false);
+    // Clear any picked account so the field shows the new account being
+    // created — otherwise it would display the old account while saving
+    // links the job to the new one.
+    setAccountId(undefined);
     setNewAccountOpen(true);
   };
 
